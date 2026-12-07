@@ -174,6 +174,36 @@ describe('with a config loaded', () => {
     );
   });
 
+  test('an override changes the classes to build with', () => {
+    const registry = new SelectorRegistry({
+      overrides: { 'appMenu.itemIcon': ['.V6.CL.brand-new'] },
+    });
+
+    expect(registry.classNamesByKey('appMenu.itemIcon')).toEqual([
+      'V6',
+      'CL',
+      'brand-new',
+    ]);
+  });
+
+  test('an override that asks for more than classes is skipped for building', () => {
+    const bundled = new SelectorRegistry().classNamesByKey('appMenu.itemIcon');
+
+    for (const selector of [
+      'div.V6',
+      '.V6[role=link]',
+      '.Xa > .V6',
+      '.V6:not(.CL)',
+      '.V6::before',
+    ]) {
+      const registry = new SelectorRegistry({
+        overrides: { 'appMenu.itemIcon': [selector] },
+      });
+
+      expect(registry.classNamesByKey('appMenu.itemIcon')).toEqual(bundled);
+    }
+  });
+
   test('one registry cannot see another registry config', () => {
     const root = document.createElement('div');
     root.innerHTML = '<table class="brand-new"></table>';

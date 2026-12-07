@@ -1,3 +1,5 @@
+import isEmpty from 'lodash/isEmpty';
+
 import {
   GMAIL_SELECTORS,
   type SelectorCandidates,
@@ -15,6 +17,25 @@ export type SelectorRegistryOptions = {
   /** Fires for each override candidate dropped as invalid CSS in THIS browser. */
   onInvalidSelector?: InvalidSelectorReporter;
 };
+
+/**
+ * The classes of a selector such as `.V6.CL`, or null when an element with
+ * only those classes does not match it.
+ */
+function classNamesOf(selector: string): string[] | null {
+  const [prefix, ...classNames] = selector.split('.');
+  if (!isEmpty(prefix) || isEmpty(classNames)) {
+    return null;
+  }
+
+  try {
+    const probe = document.createElement('div');
+    probe.classList.add(...classNames);
+    return probe.matches(selector) ? classNames : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Install overrides into the bundled defaults, filtering out invalid
@@ -87,6 +108,23 @@ export default class SelectorRegistry {
     }
 
     return [];
+  }
+
+  /**
+   * The classes to build an element with: the first candidate's that is classes
+   * only. Throws when the key has none.
+   */
+  classNamesByKey(key: SelectorKey): string[] {
+    for (const candidateSelector of this.#candidates[key]) {
+      const classNames = classNamesOf(candidateSelector);
+      if (classNames) {
+        return classNames;
+      }
+    }
+
+    throw new Error(
+      `No classes-only selector to build with: ${this.describeKey(key)}`,
+    );
   }
 
   /**
