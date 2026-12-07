@@ -820,6 +820,26 @@ export const GMAIL_SELECTORS = {
   'appMenu.chatItem': ['div[role=navigation] > .ao4'],
 
   /**
+   * An app menu item. The SDK builds its own from the first candidate's
+   * classes, so candidates are classes only.
+   * Root: `appMenu.container`.
+   */
+  'appMenu.item': ['.Xa'],
+
+  /**
+   * An app menu item's icon, built like `appMenu.item`. Gmail build 20261130
+   * shows it only with `VYYVGd`.
+   * Root: `appMenu.item`.
+   */
+  'appMenu.itemIcon': ['.V6.CL.VYYVGd', '.V6.CL'],
+
+  /**
+   * An app menu item's heading, built like `appMenu.item`.
+   * Root: `appMenu.item`.
+   */
+  'appMenu.itemHeading': ['.apW'],
+
+  /**
    * The Hangouts buttons at the bottom of the left nav.
    * Root: `document`.
    */

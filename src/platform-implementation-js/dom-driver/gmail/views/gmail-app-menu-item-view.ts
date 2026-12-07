@@ -1,6 +1,5 @@
 import { AppMenuItemDescriptor } from '../../../namespaces/app-menu';
 import GmailDriver from '../gmail-driver';
-import querySelector from '../../../lib/dom/querySelectorOrFail';
 import TypedEventEmitter from 'typed-emitter';
 import { EventEmitter } from 'events';
 import cx from 'classnames';
@@ -14,14 +13,7 @@ export type MessageEvents = {
   destroy: () => void;
 };
 
-export const NATIVE_CLASS = 'Xa' as const;
 export const INBOXSDK_CLASS = 'inboxsdk__appMenuItem' as const;
-export const ELEMENT_CLASS = `${NATIVE_CLASS} ${INBOXSDK_CLASS}` as const;
-const ICON_ELEMENT_CLASS = 'V6 CL' as const;
-const HEADING_ELEMENT_CLASS = 'apW' as const;
-
-export const ICON_ELEMENT_SELECTOR = '.V6.CL' as const;
-const HEADING_ELEMENT_SELECTOR = '.apW' as const;
 
 export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventEmitter<MessageEvents>) {
   static elementCss = {
@@ -32,8 +24,10 @@ export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventE
 
   #menuItemDescriptor: AppMenuItemDescriptor;
   #element: HTMLElement;
+  #iconElement: HTMLElement;
+  #headingElement: HTMLElement;
   #destroyed = false;
-  #driver;
+  #driver: GmailDriver;
 
   get element() {
     return this.#element;
@@ -50,8 +44,10 @@ export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventE
 
   constructor(driver: GmailDriver, menuItemDescriptor: AppMenuItemDescriptor) {
     super();
-    this.#element = this.#setupElement();
     this.#driver = driver;
+    this.#iconElement = this.#setupIconElement();
+    this.#headingElement = this.#setupHeadingElement();
+    this.#element = this.#setupElement();
     this.#menuItemDescriptor = menuItemDescriptor;
     this.#update();
 
@@ -66,10 +62,7 @@ export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventE
     driver.getStopper().onValue(() => this.remove());
     this.#element.addEventListener('click', (e) => this.#onClick(e));
     this.#element.addEventListener('mouseleave', this.#onBlur);
-    querySelector(this.#element, ICON_ELEMENT_SELECTOR).addEventListener(
-      'mouseenter',
-      this.#onHover,
-    );
+    this.#iconElement.addEventListener('mouseenter', this.#onHover);
   }
 
   remove() {
@@ -79,14 +72,35 @@ export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventE
     this.emit('destroy');
   }
 
+  #setupIconElement() {
+    const icon = document.createElement('div');
+    icon.setAttribute('role', 'link');
+    icon.tabIndex = -1;
+    return icon;
+  }
+
+  #setupHeadingElement() {
+    const heading = document.createElement('div');
+    heading.className = cx(
+      this.#driver.selectors.classNamesByKey('appMenu.itemHeading'),
+    );
+    heading.setAttribute('role', 'heading');
+    heading.setAttribute('aria-level', '2');
+    return heading;
+  }
+
   #setupElement() {
     const element = document.createElement('div');
-    element.className = ELEMENT_CLASS;
-    element.innerHTML = `
-      <div class="${ICON_ELEMENT_CLASS}" aria-label="" role="link" tabindex="-1"></div>
-      <div class="${HEADING_ELEMENT_CLASS}" role="heading" aria-level="2"></div>
-    `.trim();
+    element.className = this.#elementClassName();
+    element.append(this.#iconElement, this.#headingElement);
     return element;
+  }
+
+  #elementClassName() {
+    return cx(
+      this.#driver.selectors.classNamesByKey('appMenu.item'),
+      INBOXSDK_CLASS,
+    );
   }
 
   #update() {
@@ -97,26 +111,23 @@ export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventE
       GmailAppMenuItemView.elementCss,
     ).filter((className) => element.classList.contains(className));
     element.className = cx(
-      ELEMENT_CLASS,
+      this.#elementClassName(),
       this.#menuItemDescriptor?.className,
       ...existingClassNames,
     );
 
-    this.#updateName(element);
-    this.#updateIcon(element);
-    this.#updateARIA(element);
+    this.#updateName();
+    this.#updateIcon();
+    this.#updateARIA();
   }
 
-  #updateName(element: HTMLElement) {
-    const headingElement = querySelector(element, HEADING_ELEMENT_SELECTOR);
-    headingElement.textContent = this.#menuItemDescriptor?.name ?? '';
+  #updateName() {
+    this.#headingElement.textContent = this.#menuItemDescriptor?.name ?? '';
   }
 
   static #preloadedIcons = new Set<string>();
 
-  #updateIcon(element: HTMLElement) {
-    const iconContainerEl = querySelector(element, ICON_ELEMENT_SELECTOR);
-
+  #updateIcon() {
     const { iconUrl, iconClassName } = this.#menuItemDescriptor ?? {};
 
     if (iconUrl) {
@@ -143,19 +154,24 @@ export class GmailAppMenuItemView extends (EventEmitter as new () => TypedEventE
         document.head.appendChild(link);
       }
 
-      iconContainerEl.style.setProperty('--background-image', `url(${theme})`);
-      iconContainerEl.style.setProperty(
+      this.#iconElement.style.setProperty(
+        '--background-image',
+        `url(${theme})`,
+      );
+      this.#iconElement.style.setProperty(
         '--background-image--active',
         `url(${activeImg})`,
       );
     }
 
-    iconContainerEl.className = cx(ICON_ELEMENT_CLASS, iconClassName);
+    this.#iconElement.className = cx(
+      this.#driver.selectors.classNamesByKey('appMenu.itemIcon'),
+      iconClassName,
+    );
   }
 
-  #updateARIA(element: HTMLElement) {
-    const iconContainerEl = querySelector(element, ICON_ELEMENT_SELECTOR);
-    iconContainerEl.setAttribute(
+  #updateARIA() {
+    this.#iconElement.setAttribute(
       'aria-label',
       this.#menuItemDescriptor?.name ?? '',
     );

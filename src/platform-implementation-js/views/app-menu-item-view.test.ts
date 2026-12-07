@@ -4,6 +4,7 @@ import { AppMenuItemView } from './app-menu-item-view';
 import { GmailAppMenuItemView } from '../dom-driver/gmail/views/gmail-app-menu-item-view';
 import { CollapsiblePanelView } from './collapsible-panel-view';
 import type GmailDriver from '../dom-driver/gmail/gmail-driver';
+import SelectorRegistry from '../lib/dom/selectorRegistry';
 import type { AppMenuItemDescriptor } from '../namespaces/app-menu';
 
 function makeAppMenu() {
@@ -36,6 +37,7 @@ test('the route that is current when the first item is added activates Mail', as
       on: jest.fn(),
     }),
     getRouteViewDriverStream: () => Kefir.constant(inboxRoute),
+    selectors: new SelectorRegistry(),
     elementGetter: {
       getAppMenuAsync: () => Promise.resolve(container),
       getAppMenuContainer: () => container,
