@@ -6,9 +6,7 @@ import cx from 'classnames';
 import EventEmitter from '../lib/safe-event-emitter';
 import {
   GmailAppMenuItemView,
-  NATIVE_CLASS,
   INBOXSDK_CLASS,
-  ICON_ELEMENT_SELECTOR,
 } from '../dom-driver/gmail/views/gmail-app-menu-item-view';
 import {
   AppMenuItemDescriptor,
@@ -136,26 +134,25 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
     }
   }
 
-  static isMenuItem(element: HTMLElement) {
-    return element.classList.contains(NATIVE_CLASS);
-  }
-
   static getAllMenuItems(driver: GmailDriver) {
     const appMenuElement = driver.elementGetter.getAppMenuContainer();
-    return Array.from(
-      appMenuElement?.querySelectorAll<HTMLElement>(`.${NATIVE_CLASS}`) ?? [],
+    if (!appMenuElement) {
+      return [];
+    }
+    return driver.selectors.querySelectorAllByKey(
+      appMenuElement,
+      'appMenu.item',
     );
   }
 
   static getActiveMenuItem(driver: GmailDriver) {
-    const appMenuElement = driver.elementGetter.getAppMenuContainer();
     const { ACTIVE, SDK_ACTIVE } = GmailAppMenuItemView.elementCss;
 
-    const button = appMenuElement?.querySelector<HTMLElement>(
-      `.${NATIVE_CLASS}.${ACTIVE}.${SDK_ACTIVE}`,
+    return AppMenuItemView.getAllMenuItems(driver).find(
+      (menuItem) =>
+        menuItem.classList.contains(ACTIVE) &&
+        menuItem.classList.contains(SDK_ACTIVE),
     );
-
-    return button;
   }
 
   static deactivateMenuItem(menuItem: HTMLElement) {
@@ -179,14 +176,21 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
   static #adjustTooltipNub(driver: GmailDriver) {
     // adjust all menu items' collapsible panel's tooltip nub position
     const appMenuElement = driver.elementGetter.getAppMenu();
-    for (const menuItem of appMenuElement?.querySelectorAll<HTMLElement>(
-      `.${NATIVE_CLASS}`,
-    ) ?? []) {
+    if (!appMenuElement) {
+      return;
+    }
+    for (const menuItem of driver.selectors.querySelectorAllByKey(
+      appMenuElement,
+      'appMenu.item',
+    )) {
       const panel = AppMenuItemView.#menuItemToPanelMap.get(menuItem);
       if (!panel) continue;
 
       const nubElement = panel?.querySelector<HTMLElement>('* > .aTV');
-      const iconElement = menuItem?.querySelector<HTMLElement>('.V6');
+      const iconElement = driver.selectors.querySelectorByKey(
+        menuItem,
+        'appMenu.itemIcon',
+      );
 
       const iconElementBox = iconElement?.getBoundingClientRect();
       const offsetTop =
@@ -293,9 +297,9 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
 
       // Set up menu item panel -> menu collapsible panel element mappings
       for (const [menuItemClass, panelClass] of nativeButtonToPanelMap) {
-        const menuItemElement = document.querySelector<HTMLElement>(
-          `.${NATIVE_CLASS}.${menuItemClass}`,
-        );
+        const menuItemElement = driver.selectors
+          .querySelectorAllByKey(document, 'appMenu.item')
+          .find((menuItem) => menuItem.classList.contains(menuItemClass));
         const panelElement = panelClass
           ? document.querySelector<HTMLElement>(
               `.${PANEL_NATIVE_CLASS}.${panelClass}`,
@@ -318,13 +322,15 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
       // Set up event listeners we use to control menu UI
       // We intercept some events emitted on Gmail (native) menu items to gain full control of the menu (menu items and panels).
       // Thus, some native event handlers won't be invoked so we replicate the Gmail's behavior by ourselves.
-      const appMenuElement = driver.elementGetter.getAppMenuContainer();
-      for (const nativeMenuItem of appMenuElement?.querySelectorAll<HTMLElement>(
-        `.${NATIVE_CLASS}:not(.${INBOXSDK_CLASS})`,
-      ) ?? []) {
+      const nativeMenuItems = AppMenuItemView.getAllMenuItems(driver).filter(
+        (menuItem) => !menuItem.classList.contains(INBOXSDK_CLASS),
+      );
+      for (const nativeMenuItem of nativeMenuItems) {
         // Gmail uses this listener for panel hover state activation. It's prevented from propagation and we handle UI updates
-        const buttonElement =
-          nativeMenuItem.querySelector<HTMLElement>('.V6.CL');
+        const buttonElement = driver.selectors.querySelectorByKey(
+          nativeMenuItem,
+          'appMenu.itemIcon',
+        );
         buttonElement?.addEventListener(
           'mouseenter',
           (e) => {
@@ -378,16 +384,13 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
       const { HOVER } = GmailAppMenuItemView.elementCss;
 
       const handleActivate = () => {
-        const appMenuElement = driver.elementGetter.getAppMenuContainer();
-
         // deactivate menu items and handle keyboard accessibility
-        for (const menuItem_ of appMenuElement?.querySelectorAll<HTMLElement>(
-          `.${NATIVE_CLASS}`,
-        ) ?? []) {
+        for (const menuItem_ of AppMenuItemView.getAllMenuItems(driver)) {
           AppMenuItemView.deactivateMenuItem(menuItem_);
           // update tabindex
-          const iconElement = menuItem_.querySelector<HTMLElement>(
-            ICON_ELEMENT_SELECTOR,
+          const iconElement = driver.selectors.querySelectorByKey(
+            menuItem_,
+            'appMenu.itemIcon',
           );
           if (iconElement) {
             iconElement.tabIndex = menuItem_ === menuItem ? 0 : -1;
