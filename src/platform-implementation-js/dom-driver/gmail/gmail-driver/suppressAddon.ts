@@ -6,11 +6,16 @@ import makeMutationObserverStream from '../../../lib/dom/make-mutation-observer-
 import waitFor from '../../../lib/stream-wait-for';
 
 const SUPPRESSED_ADDON_CLASS = 'inboxsdk__suppressed_addon';
-const ACTIVE_ADDON_TAB_SELECTOR = '.J-KU-KO, .bse-bvF-I-KO, .aT5-aOt-I-KO';
+const ACTIVE_ADDON_TAB_SELECTOR = [
+  '.J-KU-KO', // old pre-2018-07-30 classname?
+  '.bse-bvF-I-KO', // old pre-2018-10-15 classname?
+  '.aT5-aOt-I-KO',
+].join(', ');
 
 export default function suppressAddon(driver: GmailDriver, addonTitle: string) {
   waitFor(() => driver.elementGetter.getCompanionSidebarIconContainerElement())
     .map((iconContainerElement) => {
+      // .J-KU-Jg is pre-2018-07-30 element?
       const elementToWatch = iconContainerElement.querySelector(
         '.J-KU-Jg, [role=tablist], .brC-bsf-aT5-aOt',
       );
