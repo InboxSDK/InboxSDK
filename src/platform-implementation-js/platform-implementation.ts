@@ -48,6 +48,10 @@ export type PiOpts = {
   VERSION: string;
   globalErrorLogging: boolean;
   eventTracking: boolean;
+  /**
+   * Unsetting this will also force globalErrorLogging and eventTracking to be disabled.
+   */
+  telemetry: boolean;
   REQUESTED_API_VERSION: number;
   primaryColor?: string;
   secondaryColor?: string;
@@ -165,8 +169,13 @@ export function makePlatformImplementation(
     // defaults
     globalErrorLogging: true,
     eventTracking: true,
+    telemetry: true,
     ..._opts,
   } as PiOpts;
+  if (!opts.telemetry) {
+    opts.globalErrorLogging = false;
+    opts.eventTracking = false;
+  }
   opts.REQUESTED_API_VERSION = +opts.REQUESTED_API_VERSION;
 
   switch (opts.REQUESTED_API_VERSION) {
