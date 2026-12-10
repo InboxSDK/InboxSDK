@@ -2867,3 +2867,7 @@ table[role='presentation'].inboxsdk__thread_view_with_custom_view > tr {
   min-height: 32px !important;
   height: 32px !important;
 }
+
+.inboxsdk__suppressed_addon {
+  display: none !important;
+}
