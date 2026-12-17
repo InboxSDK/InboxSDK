@@ -808,3 +808,166 @@ test('cv:2022-09-09 reply draft 2 sent', async () => {
     });
   }
 }
+
+describe('sync api search query rewriter', () => {
+  const customTerm = 'app:custom';
+
+  beforeAll(() => {
+    document.dispatchEvent(
+      new CustomEvent('inboxSDKcreateCustomSearchTerm', {
+        detail: { term: customTerm },
+      }),
+    );
+  });
+
+  function respondToReplacementEvents(replacer: (query: string) => string) {
+    const listener = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (
+        detail?.type === 'searchQueryForReplacement' &&
+        detail?.term === customTerm
+      ) {
+        document.dispatchEvent(
+          new CustomEvent('inboxSDKsearchReplacementReady', {
+            detail: {
+              query: detail.query,
+              newQuery: replacer(detail.query),
+            },
+          }),
+        );
+      }
+    };
+    document.addEventListener('inboxSDKajaxIntercept', listener);
+    return () =>
+      document.removeEventListener('inboxSDKajaxIntercept', listener);
+  }
+
+  function makeSyncSearchPayload(
+    viewType: number,
+    query: string,
+    pageOffset = 0,
+  ) {
+    const payload = new Array(25).fill(null);
+    payload[0] = viewType;
+    payload[1] = viewType === 123 ? 50 : 51;
+    payload[3] = query;
+    payload[5] = `itemlist-ViewType(${viewType})-1`;
+    payload[9] = pageOffset;
+    payload[24] = viewType === 123 ? [[[2, 50]]] : [];
+    return [payload, null, [0, 5, null, null, 1, 1, 1]];
+  }
+
+  test('rewrites query for ViewType 79 (Most recent)', async () => {
+    const path = 'https://mail.google.com/sync/u/0/i/bv?hl=en&c=201&rt=r&pt=ji';
+    let receivedBody: string | undefined;
+    mainServer.respondWith({ method: 'POST', path }, {
+      status: 200,
+      responseFunction: (_m: string, _p: string, _h: unknown, body: string) => {
+        receivedBody = body;
+        return JSON.stringify([0, null, [], 0]);
+      },
+    } as any);
+
+    const stop = respondToReplacementEvents((q) =>
+      q.replace(customTerm, '("rewritten")'),
+    );
+    try {
+      await ajax(mainFrame, {
+        method: 'POST',
+        url: path,
+        headers: { 'Content-Type': 'application/json' },
+        data: JSON.stringify(makeSyncSearchPayload(79, 'app:custom from:me')),
+      });
+    } finally {
+      stop();
+    }
+
+    expect(JSON.parse(receivedBody!)[0][3]).toBe('("rewritten") from:me');
+    expect(ajaxInterceptEvents).toEqual([
+      {
+        type: 'searchQueryForReplacement',
+        term: customTerm,
+        query: 'app:custom from:me',
+      },
+    ]);
+  });
+
+  test('rewrites query for ViewType 123 (Most relevant) and reuses across pagination', async () => {
+    const pathPage1 =
+      'https://mail.google.com/sync/u/0/i/bv?hl=en&c=202&rt=r&pt=ji';
+    const pathPage2 =
+      'https://mail.google.com/sync/u/0/i/bv?hl=en&c=203&rt=r&pt=ji';
+    const receivedBodies: string[] = [];
+
+    for (const path of [pathPage1, pathPage2]) {
+      mainServer.respondWith({ method: 'POST', path }, {
+        status: 200,
+        responseFunction: (
+          _m: string,
+          _p: string,
+          _h: unknown,
+          body: string,
+        ) => {
+          receivedBodies.push(body);
+          const res = new Array(20).fill(null);
+          res[0] = 0;
+          res[19] = [[2, null, 0, []]];
+          return JSON.stringify(res);
+        },
+      } as any);
+    }
+
+    let replaceCalls = 0;
+    const stop = respondToReplacementEvents((q) => {
+      replaceCalls++;
+      return q.replace(customTerm, '("rewritten")');
+    });
+    try {
+      await ajax(mainFrame, {
+        method: 'POST',
+        url: pathPage1,
+        headers: { 'Content-Type': 'application/json' },
+        data: JSON.stringify(
+          makeSyncSearchPayload(123, 'app:custom from:me', 0),
+        ),
+      });
+      await ajax(mainFrame, {
+        method: 'POST',
+        url: pathPage2,
+        headers: { 'Content-Type': 'application/json' },
+        data: JSON.stringify(
+          makeSyncSearchPayload(123, 'app:custom from:me', 1),
+        ),
+      });
+    } finally {
+      stop();
+    }
+
+    expect(replaceCalls).toBe(1);
+    expect(JSON.parse(receivedBodies[0])[0][0]).toBe(123);
+    expect(JSON.parse(receivedBodies[0])[0][3]).toBe('("rewritten") from:me');
+    expect(JSON.parse(receivedBodies[1])[0][3]).toBe('("rewritten") from:me');
+  });
+
+  test('ignores non-search ViewTypes', async () => {
+    const path = 'https://mail.google.com/sync/u/0/i/bv?hl=en&c=204&rt=r&pt=ji';
+    let receivedBody: string | undefined;
+    mainServer.respondWith({ method: 'POST', path }, {
+      status: 200,
+      responseFunction: (_m: string, _p: string, _h: unknown, body: string) => {
+        receivedBody = body;
+        return JSON.stringify([0, null, [], 0]);
+      },
+    } as any);
+
+    await ajax(mainFrame, {
+      method: 'POST',
+      url: path,
+      headers: { 'Content-Type': 'application/json' },
+      data: JSON.stringify(makeSyncSearchPayload(1, 'app:custom from:me')),
+    });
+
+    expect(JSON.parse(receivedBody!)[0][3]).toBe('app:custom from:me');
+    expect(ajaxInterceptEvents).toEqual([]);
+  });
+});
