@@ -144,8 +144,12 @@ export default class GmailElementGetter {
       return el;
     } else {
       const leftNavContainer = this.getLeftNavContainerElement();
+      // Other extensions can insert their own elements into this container
+      // before Gmail's content section, so take the first Gmail (.nH) child.
       const oldMethodEl = leftNavContainer
-        ? (leftNavContainer.nextElementSibling!.children[0] as HTMLElement)
+        ? (Array.from(leftNavContainer.nextElementSibling!.children).find(
+            (child) => child.classList.contains('nH'),
+          ) as HTMLElement | undefined) ?? null
         : null;
       if (el !== oldMethodEl) {
         Logger.error(
