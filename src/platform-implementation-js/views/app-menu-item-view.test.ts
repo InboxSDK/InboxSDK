@@ -55,3 +55,79 @@ test('the route that is current when the first item is added activates Mail', as
     CollapsiblePanelView.elementCss.SDK_ACTIVE,
   );
 });
+
+/**
+ * Loads a fresh copy of the view module, so its page-wide state starts empty.
+ */
+function loadAppMenuItemView(): typeof AppMenuItemView {
+  let view!: typeof AppMenuItemView;
+  jest.isolateModules(() => {
+    view = require('./app-menu-item-view').AppMenuItemView;
+  });
+  return view;
+}
+
+/**
+ * Adds an app menu item whose route is current at startup, with a panel.
+ * Gmail still shows the Mail panel, as it does after a reload on the item's route.
+ */
+async function addActiveItemWithPanel() {
+  const { container, mailItem, mailPanel } = makeAppMenu();
+  const IsolatedAppMenuItemView = loadAppMenuItemView();
+  const descriptor = {
+    name: 'Test',
+    isRouteActive: () => true,
+  } as unknown as AppMenuItemDescriptor;
+  const customRoute = {
+    getRouteID: () => 'custom',
+    getRouteType: () => 'CUSTOM',
+  };
+  const driver = {
+    addAppMenuItem: async () => {
+      const element = document.createElement('div');
+      element.className = 'Xa inboxsdk__appMenuItem';
+      container.insertBefore(element, mailPanel);
+      return { menuItemDescriptor: descriptor, element, on: jest.fn() };
+    },
+    getRouteViewDriverStream: () => Kefir.constant(customRoute),
+    selectors: new SelectorRegistry(),
+    elementGetter: {
+      getAppMenuAsync: () => Promise.resolve(container),
+      getAppMenuContainer: () => container,
+      getAppMenu: () => container,
+      isAppBurgerMenuOpen: () => true,
+      isStandalone: () => false,
+      isDarkTheme: () => false,
+    },
+  } as unknown as GmailDriver;
+
+  const view = new IsolatedAppMenuItemView(driver, descriptor);
+  const panel = await view.addCollapsiblePanel({});
+  await delay(0);
+
+  return { mailItem, mailPanel, panel: panel!.element };
+}
+
+test('a panel added to the active item replaces the Mail panel', async () => {
+  const { mailPanel, panel } = await addActiveItemWithPanel();
+
+  expect(panel.classList).toContain(CollapsiblePanelView.elementCss.ACTIVE);
+  expect(mailPanel.classList).not.toContain(
+    CollapsiblePanelView.elementCss.ACTIVE,
+  );
+});
+
+test('leaving a menu item shows only the active item panel', async () => {
+  const { mailItem, mailPanel, panel } = await addActiveItemWithPanel();
+  const { ACTIVE, SDK_ACTIVE } = CollapsiblePanelView.elementCss;
+  panel.classList.remove(ACTIVE, SDK_ACTIVE);
+  mailPanel.classList.add(ACTIVE);
+
+  mailItem.dispatchEvent(
+    new MouseEvent('mouseleave', { relatedTarget: document.body }),
+  );
+  await delay(0);
+
+  expect(panel.classList).toContain(ACTIVE);
+  expect(mailPanel.classList).not.toContain(ACTIVE);
+});
