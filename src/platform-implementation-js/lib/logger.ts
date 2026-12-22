@@ -18,13 +18,16 @@ let _extensionLoaderVersion: string | undefined;
 let _extensionImplVersion: string | undefined;
 let _extensionUserEmailHash: string | undefined;
 let _extensionUseEventTracking = false;
+let _extensionUseTelemetry = true;
+let _extensionIsLoggerMaster = false;
 
 const _sessionId = getSessionId();
 const _loggedDeprecatedMessages = new Set();
 
-// The logger master is the first InboxSDK extension to load. This
-// first extension is tasked with reporting tracked events to the server.
-const _extensionIsLoggerMaster = (function () {
+// The logger master is the first InboxSDK extension to load (with telemetry
+// enabled). This first extension is tasked with reporting tracked events to
+// the server.
+function claimLoggerMaster(): boolean {
   if (typeof document === 'undefined') {
     return true; // for unit tests
   }
@@ -38,7 +41,7 @@ const _extensionIsLoggerMaster = (function () {
     );
     return true;
   }
-})();
+}
 
 function getAllAppIds(): typeof _extensionAppIds {
   const str =
@@ -59,6 +62,7 @@ export interface AppLogger {
 export default class Logger {
   #appId: string;
   #isMaster: boolean;
+  #telemetry: boolean;
 
   constructor(
     appId: string,
@@ -68,6 +72,7 @@ export default class Logger {
   ) {
     _extensionLoggerSetup(appId, opts, loaderVersion, implVersion);
     this.#appId = appId;
+    this.#telemetry = opts.telemetry;
     this.#isMaster = (() => {
       if (
         !_extensionUseEventTracking ||
@@ -140,14 +145,23 @@ export default class Logger {
   }
 
   static error(err: Error | unknown, details?: any) {
+    if (!_extensionUseTelemetry) {
+      return;
+    }
     _logError(err, details, undefined, false);
   }
 
   error(err: Error | unknown, details?: any) {
+    if (!this.#telemetry) {
+      return;
+    }
     _logError(err, details, this.#appId, false);
   }
 
   errorApp(err: Error | unknown, details?: any) {
+    if (!this.#telemetry) {
+      return;
+    }
     _logError(err, details, this.#appId, true);
   }
 
@@ -179,6 +193,9 @@ export default class Logger {
   // Examples include the app being initialized, and calls to any of the
   // register___ViewHandler functions.
   eventSdkPassive(name: string, details?: any, sensitive?: boolean) {
+    if (!this.#telemetry) {
+      return;
+    }
     if (sensitive && !isStreakAppId(this.#appId)) {
       // do not log events if they were marked as sensitive
       return;
@@ -242,12 +259,11 @@ export default class Logger {
   }
 }
 
-function _extensionLoggerSetup(
-  appId: string,
-  opts: PiOpts,
-  loaderVersion: string,
-  implVersion: string,
-) {
+function registerAppId(appId: string, opts: PiOpts) {
+  if (!opts.telemetry) {
+    return;
+  }
+
   _extensionAppIds.push(
     Object.freeze({
       appId: appId,
@@ -265,6 +281,15 @@ function _extensionLoggerSetup(
       ]),
     ),
   );
+}
+
+function _extensionLoggerSetup(
+  appId: string,
+  opts: PiOpts,
+  loaderVersion: string,
+  implVersion: string,
+) {
+  registerAppId(appId, opts);
 
   if (_extensionLoaderVersion) {
     return;
@@ -273,6 +298,12 @@ function _extensionLoggerSetup(
   _extensionLoaderVersion = loaderVersion;
   _extensionImplVersion = implVersion;
   _extensionUseEventTracking = opts.eventTracking;
+  _extensionUseTelemetry = opts.telemetry;
+
+  if (opts.telemetry) {
+    _extensionIsLoggerMaster = claimLoggerMaster();
+    setUpEventsUploader();
+  }
 
   if (opts.globalErrorLogging) {
     if (Error.stackTraceLimit < 40) {
@@ -517,57 +548,59 @@ async function getEventsAccessToken() {
   }
 }
 
-if (
-  _extensionIsLoggerMaster &&
-  typeof document !== 'undefined' &&
-  typeof MutationObserver !== 'undefined'
-) {
-  makeMutationObserverStream(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-inboxsdk-last-event'],
-  })
-    .map(() => null)
-    .throttle(120 * 1000)
-    .onValue(function () {
-      const events: any[] = _trackedEventsQueue.removeAll();
+function setUpEventsUploader() {
+  if (
+    _extensionIsLoggerMaster &&
+    typeof document !== 'undefined' &&
+    typeof MutationObserver !== 'undefined'
+  ) {
+    makeMutationObserverStream(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-inboxsdk-last-event'],
+    })
+      .map(() => null)
+      .throttle(120 * 1000)
+      .onValue(function () {
+        const events: any[] = _trackedEventsQueue.removeAll();
 
-      // The trackedEventsQueue is in localStorage, which is shared between
-      // multiple tabs. A different tab could have flushed it already recently.
-      if (events.length === 0) {
-        return;
-      }
+        // The trackedEventsQueue is in localStorage, which is shared between
+        // multiple tabs. A different tab could have flushed it already recently.
+        if (events.length === 0) {
+          return;
+        }
 
-      (async function () {
-        const { oauthToken } = await getEventsAccessToken();
-        const apiKey = 'AIzaSyAwlvUR2x3OnCeas8hW8NDzVMswL5hZGg8';
+        (async function () {
+          const { oauthToken } = await getEventsAccessToken();
+          const apiKey = 'AIzaSyAwlvUR2x3OnCeas8hW8NDzVMswL5hZGg8';
 
-        // TODO change to use CommonPageCommunicator.pageAjax()
-        await ajax({
-          url: `https://pubsub.googleapis.com/v1/projects/mailfoogae/topics/events:publish?key=${encodeURIComponent(
-            apiKey,
-          )}`,
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${oauthToken}`,
-            'Content-Type': 'application/json',
-          },
-          data: JSON.stringify({
-            messages: [
-              {
-                data: Buffer.from(
-                  JSON.stringify({
-                    data: events,
-                    timestamp: Date.now() * 1000,
-                  }),
-                ).toString('base64'),
-              },
-            ],
-          }),
-        });
-      })().catch((err) => {
-        Logger.error(err, {
-          type: 'Failed to log events',
+          // TODO change to use CommonPageCommunicator.pageAjax()
+          await ajax({
+            url: `https://pubsub.googleapis.com/v1/projects/mailfoogae/topics/events:publish?key=${encodeURIComponent(
+              apiKey,
+            )}`,
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${oauthToken}`,
+              'Content-Type': 'application/json',
+            },
+            data: JSON.stringify({
+              messages: [
+                {
+                  data: Buffer.from(
+                    JSON.stringify({
+                      data: events,
+                      timestamp: Date.now() * 1000,
+                    }),
+                  ).toString('base64'),
+                },
+              ],
+            }),
+          });
+        })().catch((err) => {
+          Logger.error(err, {
+            type: 'Failed to log events',
+          });
         });
       });
-    });
+  }
 }
