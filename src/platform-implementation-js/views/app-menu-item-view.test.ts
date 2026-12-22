@@ -110,6 +110,16 @@ async function addActiveItemWithPanel() {
   return { mailItem, meetIcon, mailPanel, panel: panel!.element };
 }
 
+/**
+ * The Mail panel gets only Gmail's active class, so `getActivePanel` does not
+ * find it.
+ */
+function showMailPanelInsteadOf(panel: HTMLElement, mailPanel: HTMLElement) {
+  const { ACTIVE, SDK_ACTIVE } = CollapsiblePanelView.elementCss;
+  panel.classList.remove(ACTIVE, SDK_ACTIVE);
+  mailPanel.classList.add(ACTIVE);
+}
+
 test('a panel added to the active item replaces the Mail panel', async () => {
   const { mailPanel, panel } = await addActiveItemWithPanel();
 
@@ -121,9 +131,8 @@ test('a panel added to the active item replaces the Mail panel', async () => {
 
 test('leaving a menu item shows only the active item panel', async () => {
   const { mailItem, mailPanel, panel } = await addActiveItemWithPanel();
-  const { ACTIVE, SDK_ACTIVE } = CollapsiblePanelView.elementCss;
-  panel.classList.remove(ACTIVE, SDK_ACTIVE);
-  mailPanel.classList.add(ACTIVE);
+  const { ACTIVE } = CollapsiblePanelView.elementCss;
+  showMailPanelInsteadOf(panel, mailPanel);
 
   mailItem.dispatchEvent(
     new MouseEvent('mouseleave', { relatedTarget: document.body }),
@@ -136,9 +145,8 @@ test('leaving a menu item shows only the active item panel', async () => {
 
 test('hovering a menu item without a panel shows only the active item panel', async () => {
   const { meetIcon, mailPanel, panel } = await addActiveItemWithPanel();
-  const { ACTIVE, SDK_ACTIVE } = CollapsiblePanelView.elementCss;
-  panel.classList.remove(ACTIVE, SDK_ACTIVE);
-  mailPanel.classList.add(ACTIVE);
+  const { ACTIVE } = CollapsiblePanelView.elementCss;
+  showMailPanelInsteadOf(panel, mailPanel);
 
   meetIcon.dispatchEvent(new MouseEvent('mouseenter'));
   await delay(0);

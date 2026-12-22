@@ -649,7 +649,7 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
           );
           AppMenuItemView.#adjustTooltipNub(this.#driver);
 
-          // The startup route can activate this item before its panel is added.
+          // A route can activate this item before its panel is added.
           if (
             AppMenuItemView.getActiveMenuItem(this.#driver) === gmailElement
           ) {
