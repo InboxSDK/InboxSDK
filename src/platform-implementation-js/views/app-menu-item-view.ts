@@ -402,15 +402,7 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
         // activate panel
         const panel = AppMenuItemView.#menuItemToPanelMap.get(menuItem);
         if (panel) {
-          const otherPanels = AppMenuItemView.getAllPanels(driver).filter(
-            (p) => p !== panel,
-          );
-
-          for (const otherPanel of otherPanels) {
-            AppMenuItemView.deactivatePanel(otherPanel);
-          }
-
-          activatePanel(panel);
+          activateOnlyPanel(driver, panel);
         }
       };
 
@@ -460,7 +452,7 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
               activeMenuItem &&
               AppMenuItemView.#menuItemToPanelMap.get(activeMenuItem);
             if (panel) {
-              activatePanel(panel);
+              activateOnlyPanel(driver, panel);
             }
           }
 
@@ -510,7 +502,7 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
 
           // activate active menu item panel
           if (activeMenuItemPanel) {
-            activatePanel(activeMenuItemPanel);
+            activateOnlyPanel(driver, activeMenuItemPanel);
           }
           break;
         }
@@ -656,6 +648,13 @@ export class AppMenuItemView extends (EventEmitter as new () => TypedEmitter<Mes
             collapsiblePanel.element,
           );
           AppMenuItemView.#adjustTooltipNub(this.#driver);
+
+          // A route can activate this item before its panel is added.
+          if (
+            AppMenuItemView.getActiveMenuItem(this.#driver) === gmailElement
+          ) {
+            activateOnlyPanel(this.#driver, collapsiblePanel.element);
+          }
         }
       });
     }
@@ -711,6 +710,15 @@ function activatePanel(panel: HTMLElement, options?: { hover?: boolean }) {
       panel.classList.remove(HOVER);
     }
   }
+}
+
+function activateOnlyPanel(driver: GmailDriver, panel: HTMLElement) {
+  for (const otherPanel of AppMenuItemView.getAllPanels(driver)) {
+    if (otherPanel !== panel) {
+      AppMenuItemView.deactivatePanel(otherPanel);
+    }
+  }
+  activatePanel(panel);
 }
 
 function activateMenuItem(menuItem: HTMLElement) {
