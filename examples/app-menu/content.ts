@@ -6,6 +6,10 @@ function log(...args: any[]) {
 
 var chrome = (globalThis as any).chrome;
 
+// Gmail opens the inbox when it loads on a custom route, so the example goes
+// back to that route, as extensions that restore their route do.
+const initialRouteID = /^#(custom-route-\d)$/.exec(location.hash)?.[1];
+
 // replace app-menu with your app id
 InboxSDK.load(2, 'app-menu').then(async (sdk) => {
   var appendStylesheet = function (url: string) {
@@ -41,6 +45,10 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
         btn.onclick = () => sdk.Router.goto('custom-route-1');
       }
     });
+  }
+
+  if (initialRouteID) {
+    sdk.Router.goto(initialRouteID);
   }
 
   if (!sdk.AppMenu.isShown()) {
@@ -95,14 +103,19 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
         lightTheme: chrome.runtime.getURL('monkey-face.jpg'),
       },
     }),
-    panel1 = await customItem1.addCollapsiblePanel({
-      // title: 'Lion panel',
-      primaryButton: {
-        name: 'Lion panel',
-        onClick: () => alert('clicked custom panel 1'),
-        iconUrl: { lightTheme: chrome.runtime.getURL('lion.png') },
-      },
-    }),
+    // Added late, like a panel that waits for its data, so the startup route
+    // can make this menu item active before its panel exists.
+    panel1 = await new Promise((resolve) => setTimeout(resolve, 3_000)).then(
+      () =>
+        customItem1.addCollapsiblePanel({
+          // title: 'Lion panel',
+          primaryButton: {
+            name: 'Lion panel',
+            onClick: () => alert('clicked custom panel 1'),
+            iconUrl: { lightTheme: chrome.runtime.getURL('lion.png') },
+          },
+        }),
+    ),
     panel2 = await customItem2.addCollapsiblePanel({
       loadingIcon: `<div>
       Slow loading...20s&nbsp;
