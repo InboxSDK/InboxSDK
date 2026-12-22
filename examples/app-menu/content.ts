@@ -12,7 +12,7 @@ var chrome = (globalThis as any).chrome;
 
 // Gmail opens the inbox when it loads on a route it does not know, so the
 // example goes back to the route the page loaded on.
-const initialRouteID = /^#(custom-route-\d)$/.exec(location.hash)?.[1];
+const initialRouteID = location.hash.slice(1);
 
 // replace app-menu with your app id
 InboxSDK.load(2, 'app-menu').then(async (sdk) => {
@@ -51,7 +51,7 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
     });
   }
 
-  if (initialRouteID) {
+  if (initialRouteID.startsWith('custom-route-')) {
     sdk.Router.goto(initialRouteID);
   }
 
