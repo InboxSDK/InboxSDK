@@ -4,6 +4,10 @@ function log(...args: any[]) {
   console.log(...['app-menu'].concat(args));
 }
 
+function sleepAsync(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
 var chrome = (globalThis as any).chrome;
 
 // Gmail opens the inbox when it loads on a custom route, so the example goes
@@ -105,16 +109,15 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
     }),
     // Added late, like a panel that waits for its data, so the startup route
     // can make this menu item active before its panel exists.
-    panel1 = await new Promise((resolve) => setTimeout(resolve, 3_000)).then(
-      () =>
-        customItem1.addCollapsiblePanel({
-          // title: 'Lion panel',
-          primaryButton: {
-            name: 'Lion panel',
-            onClick: () => alert('clicked custom panel 1'),
-            iconUrl: { lightTheme: chrome.runtime.getURL('lion.png') },
-          },
-        }),
+    panel1 = await sleepAsync(3_000).then(() =>
+      customItem1.addCollapsiblePanel({
+        // title: 'Lion panel',
+        primaryButton: {
+          name: 'Lion panel',
+          onClick: () => alert('clicked custom panel 1'),
+          iconUrl: { lightTheme: chrome.runtime.getURL('lion.png') },
+        },
+      }),
     ),
     panel2 = await customItem2.addCollapsiblePanel({
       loadingIcon: `<div>
@@ -141,11 +144,7 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
   panel2.setLoading(true);
 
   // Simulate very slow loading.
-  new Promise<void>((resolve) => {
-    setTimeout(() => {
-      resolve();
-    }, 20_000);
-  }).then(() => {
+  sleepAsync(20_000).then(() => {
     panel2.setLoading(false);
   });
 
