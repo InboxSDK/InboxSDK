@@ -19,6 +19,7 @@ import modifySuggestions from './modify-suggestions';
 import {
   parseComposeRequestBody,
   parseComposeResponseBody,
+  parseDraftSaveResult,
   replaceBodyContentInComposeSendRequestBody,
 } from './sync-compose-processor';
 
@@ -322,6 +323,26 @@ export function setupGmailInterceptorOnFrames(
             }
 
             try {
+              const draftSaveResult =
+                draftID &&
+                connection.originalSendBody &&
+                !currentSendConnectionIDs.has(connection)
+                  ? parseDraftSaveResult(
+                      connection.originalSendBody,
+                      connection.originalResponseText,
+                      draftID,
+                    )
+                  : null;
+
+              // The response of a rejected save can still contain the draft, as
+              // the server has it, so this has to be checked first.
+              if (draftSaveResult && !draftSaveResult.accepted) {
+                sendFailed();
+                currentDraftSaveConnectionIDs.delete(connection);
+                currentFirstDraftSaveConnectionIDs.delete(connection);
+                return;
+              }
+
               const responsesParsed = parseComposeResponseBody(
                 connection.originalResponseText,
               );
@@ -364,6 +385,20 @@ export function setupGmailInterceptorOnFrames(
                   currentFirstDraftSaveConnectionIDs.delete(connection);
                   return;
                 }
+              }
+
+              // Gmail can confirm a save without returning the draft, e.g. the
+              // first save of a draft that was reopened from the drafts folder.
+              if (draftSaveResult) {
+                triggerEvent({
+                  draftID,
+                  type: 'emailDraftReceived',
+                  threadID: draftSaveResult.threadId,
+                  messageID: draftSaveResult.messageId,
+                });
+                currentDraftSaveConnectionIDs.delete(connection);
+                currentFirstDraftSaveConnectionIDs.delete(connection);
+                return;
               }
             } catch (err) {
               logger.eventSdkPassive(

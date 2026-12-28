@@ -22,6 +22,57 @@ export function parseComposeResponseBody_2022_09_09(response: Array<any>) {
   return parseCreateUpdateSendDraftResponseBody(response);
 }
 
+/**
+ * Checks whether Gmail's server accepted the draft saves of a request.
+ *
+ * The request lists its changes as `[changeId, thread]`, and the response
+ * confirms each of them with `[changeId, code, ...]`. The code is 0 if the
+ * change was accepted. Gmail responds with HTTP status 200 either way.
+ *
+ * @returns null if the response doesn't tell
+ */
+export function parseDraftSaveResult_2022_09_09(
+  request: Array<any>,
+  response: Array<any>,
+  draftID: string,
+): { accepted: boolean; threadId: string; messageId: string } | null {
+  const changes = request[1]?.[0];
+  const confirmations = response[0]?.[0];
+
+  if (!Array.isArray(changes) || !Array.isArray(confirmations)) {
+    return null;
+  }
+
+  const saves = changes
+    .map((change) => ({
+      changeId: change?.[0],
+      save: parseRequestThread(change),
+    }))
+    .filter(
+      ({ save }) =>
+        save && save.type !== 'SEND' && save.messageId.endsWith(draftID),
+    );
+  const save = saves[0]?.save;
+
+  if (!save) {
+    return null;
+  }
+
+  const codes = saves.map(
+    ({ changeId }) =>
+      confirmations.find((confirmation) => confirmation?.[0] === changeId)?.[1],
+  );
+  const { threadId, messageId } = save;
+
+  if (codes.some((code) => typeof code === 'number' && code !== 0)) {
+    return { accepted: false, threadId, messageId };
+  }
+
+  return codes.every((code) => code === 0)
+    ? { accepted: true, threadId, messageId }
+    : null;
+}
+
 export function replaceBodyContentInComposeSendRequestBody_2022_09_09(
   request: Array<any>,
   newBodyHtmlContent: string,
