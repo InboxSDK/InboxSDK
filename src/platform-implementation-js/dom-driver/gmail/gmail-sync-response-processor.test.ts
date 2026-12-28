@@ -211,7 +211,7 @@ it('replaceThreadsInSearchResponse works', () => {
   const newResponse = GSRP.replaceThreadsInSearchResponse(
     originalSearchResponse,
     replacementThreads,
-    { start: 0 },
+    {},
   );
   expect(JSON.parse(newResponse)).toEqual(responesShouldLookLike);
 });
@@ -365,7 +365,7 @@ describe('20220909 sectioned search responses (ViewType 123 / Most relevant)', (
       GSRP.replaceThreadsInSearchResponse(
         originalResponse,
         [...extracted].reverse(),
-        { start: 0 },
+        {},
       ),
     );
 
