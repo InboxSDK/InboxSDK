@@ -809,6 +809,78 @@ test('cv:2022-09-09 reply draft 2 sent', async () => {
   }
 }
 
+describe('draft save results', () => {
+  const draftID = 'r8190137112111191537';
+  const savedEvent = {
+    draftID,
+    threadID: 'thread-a:r263523620390330024',
+    messageID: `msg-a:${draftID}`,
+    type: 'emailDraftReceived',
+  };
+
+  async function saveDraft(
+    name: string,
+    fixture: string,
+    modifyResponse: (response: any) => void,
+  ) {
+    const path = `https://mail.google.com/sync/u/0/i/s?hl=en&c=${name}&rt=r&pt=ji`;
+    const load = (kind: string) =>
+      JSON.parse(
+        JSON.stringify(
+          require(`../../../test/data/2022-09-09-${fixture}_${kind}.json`),
+        ),
+      );
+    const response = load('response');
+    modifyResponse(response);
+    mainServer.respondWith(
+      { method: 'POST', path },
+      { status: 200, response: JSON.stringify(response) },
+    );
+    await ajax(mainFrame, {
+      method: 'POST',
+      url: path,
+      headers: { 'Content-Type': 'application/json' },
+      data: JSON.stringify(load('request')),
+    });
+  }
+
+  for (const fixture of ['cvOnDraftSave', 'cvOnDraftUpdate']) {
+    test(`${fixture}: reports a save that is only confirmed`, async () => {
+      await saveDraft(`${fixture}_confirmed`, fixture, (response) => {
+        response[1] = null;
+      });
+      expect(ajaxInterceptEvents).toEqual([savedEvent]);
+    });
+
+    test(`${fixture}: doesn't report a rejected save as saved`, async () => {
+      await saveDraft(`${fixture}_rejected`, fixture, (response) => {
+        response[0][0][0][1] = 10;
+      });
+      expect(ajaxInterceptEvents).toEqual([
+        { draftID, type: 'emailSendFailed' },
+      ]);
+    });
+
+    test(`${fixture}: doesn't report a rejected save without the draft as saved`, async () => {
+      await saveDraft(`${fixture}_rejected_empty`, fixture, (response) => {
+        response[0][0][0][1] = 10;
+        response[1] = null;
+      });
+      expect(ajaxInterceptEvents).toEqual([
+        { draftID, type: 'emailSendFailed' },
+      ]);
+    });
+  }
+
+  test('ignores confirmations of other changes', async () => {
+    await saveDraft('other_change', 'cvOnDraftUpdate', (response) => {
+      response[0][0] = [[999, 0, null, 1]];
+      response[1] = null;
+    });
+    expect(ajaxInterceptEvents).toEqual([{ draftID, type: 'emailSendFailed' }]);
+  });
+});
+
 describe('sync api search query rewriter', () => {
   const customTerm = 'app:custom';
 

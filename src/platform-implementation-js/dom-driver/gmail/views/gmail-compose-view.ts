@@ -211,18 +211,31 @@ class GmailComposeView {
           }
 
           case 'emailDraftReceived': {
-            this.#messageId = event.oldMessageID;
-            this.#threadID = event.oldThreadID;
+            // Gmail doesn't always return the legacy IDs when it saves a draft.
+            if (event.oldMessageID) this.#messageId = event.oldMessageID;
+            if (event.oldThreadID) this.#threadID = event.oldThreadID;
             return {
               eventName: 'draftSaved',
               data: {
-                getThreadID() {
-                  return Promise.resolve(event.oldThreadID);
-                },
+                getThreadID: once(async (): Promise<string> => {
+                  if (event.oldThreadID) {
+                    return event.oldThreadID;
+                  }
 
-                getMessageID() {
-                  return Promise.resolve(event.oldMessageID);
-                },
+                  return await driver.getOldGmailThreadIdFromSyncThreadId(
+                    event.threadID,
+                  );
+                }),
+                getMessageID: once(async (): Promise<string> => {
+                  if (event.oldMessageID) {
+                    return event.oldMessageID;
+                  }
+
+                  // not cached, because the legacy ID changes with every save
+                  return await driver.getGmailMessageIdForSyncDraftId(
+                    event.messageID,
+                  );
+                }),
               },
             };
           }

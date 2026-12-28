@@ -2,6 +2,7 @@ import { ComposeRequest } from './constants';
 import {
   parseComposeRequestBody_2022_09_09,
   parseComposeResponseBody_2022_09_09,
+  parseDraftSaveResult_2022_09_09,
   replaceBodyContentInComposeSendRequestBody_2022_09_09,
 } from './sync-compose-processor-20220909';
 import {
@@ -49,6 +50,25 @@ export function parseComposeResponseBody(response: string) {
   }
 
   return [];
+}
+
+export function parseDraftSaveResult(
+  request: string,
+  response: string,
+  draftID: string,
+) {
+  const requestParsed = JSON.parse(request);
+  const responseParsed = JSON.parse(response);
+
+  if (Array.isArray(requestParsed) && Array.isArray(responseParsed)) {
+    return parseDraftSaveResult_2022_09_09(
+      requestParsed,
+      responseParsed,
+      draftID,
+    );
+  }
+
+  return null;
 }
 
 export function replaceBodyContentInComposeSendRequestBody(
