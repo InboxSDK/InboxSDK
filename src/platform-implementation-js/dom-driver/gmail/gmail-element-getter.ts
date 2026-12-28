@@ -2,7 +2,6 @@ import * as Kefir from 'kefir';
 import makeElementChildStream, {
   ElementWithLifetime,
 } from '../../lib/dom/make-element-child-stream';
-import querySelector from '../../lib/dom/querySelectorOrFail';
 import waitForGmailModeToSettle from './gmail-element-getter/wait-for-gmail-mode-to-settle';
 
 import getMainContentElementChangedStream from './gmail-element-getter/get-main-content-element-changed-stream';
@@ -48,8 +47,9 @@ export default class GmailElementGetter {
   }
 
   getActiveMoreMenu(): HTMLElement | null {
-    const elements = document.querySelectorAll<HTMLElement>(
-      '.J-M.aX0.aYO.jQjAxd',
+    const elements = this.#driver.selectors.querySelectorAllByKey(
+      document,
+      'toolbar.moreMenus',
     );
 
     for (let ii = 0; ii < elements.length; ii++) {
@@ -113,7 +113,7 @@ export default class GmailElementGetter {
   }
 
   getComposeButton(): HTMLElement | null {
-    if (isIntegratedViewGmail()) {
+    if (isIntegratedViewGmail(this.#driver.selectors)) {
       return this.#driver.selectors.querySelectorByKey(
         document,
         'leftNav.composeButtonIntegrated',
@@ -140,7 +140,7 @@ export default class GmailElementGetter {
       'page.contentSection',
     );
 
-    if (isIntegratedViewGmail()) {
+    if (isIntegratedViewGmail(this.#driver.selectors)) {
       return el;
     } else {
       const leftNavContainer = this.getLeftNavContainerElement();
@@ -205,7 +205,7 @@ export default class GmailElementGetter {
           )
         : null;
     }
-    if (isIntegratedViewGmail()) {
+    if (isIntegratedViewGmail(this.#driver.selectors)) {
       return this.#driver.selectors.querySelectorByKey(
         document,
         'leftNav.collapsiblePanelIntegrated',
@@ -246,7 +246,7 @@ export default class GmailElementGetter {
    * in their own sections at the bottom of the leftnav).
    */
   shouldAddNavItemsInline(): boolean {
-    if (isIntegratedViewGmail()) {
+    if (isIntegratedViewGmail(this.#driver.selectors)) {
       return true;
     }
 
@@ -336,7 +336,7 @@ export default class GmailElementGetter {
   }
 
   getSameSectionNavItemMenuInjectionContainer(): HTMLElement | null {
-    if (isIntegratedViewGmail()) {
+    if (isIntegratedViewGmail(this.#driver.selectors)) {
       return this.#driver.selectors.querySelectorByKey(
         document,
         'leftNav.nativeItemListIntegrated',
@@ -385,17 +385,10 @@ export default class GmailElementGetter {
   }
 
   getThreadContainerElement(): HTMLElement | null {
-    const selector = '[role=main] .g.id table.Bs > tr';
-    const selector_2023_11_16 = '[role=main] .g.id .a98.iY';
-
-    const threadContainerElement =
-      document.querySelector<HTMLElement>(selector);
-
-    if (threadContainerElement) {
-      return threadContainerElement;
-    }
-
-    return document.querySelector(selector_2023_11_16);
+    return this.#driver.selectors.querySelectorByKey(
+      document,
+      'threadView.container',
+    );
   }
 
   getPreviewPaneContainerElement(): HTMLElement | null {
@@ -409,7 +402,10 @@ export default class GmailElementGetter {
   }
 
   getToolbarElement(): HTMLElement {
-    return querySelector(document, '[gh=tm]');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      document,
+      'toolbar.pageToolbar',
+    );
   }
 
   getTopAccountContainer(): HTMLElement | null {

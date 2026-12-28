@@ -872,8 +872,10 @@ export function setupGmailInterceptorOnFrames(
           pageOffset = payload[10];
         }
 
+        // ViewType 79 = Most recent, 123 = Most relevant
+        const viewType = payload[newFormat ? 0 : 1];
         const isSyncAPISearchWithCustomTerm =
-          payload[newFormat ? 0 : 1] === 79 &&
+          (viewType === 79 || viewType === 123) &&
           typeof searchString === 'string' &&
           (customSearchTerm = intersection(
             customSearchTerms,
