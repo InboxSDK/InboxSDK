@@ -17,7 +17,7 @@ import type { Stopper } from 'kefir-stopper';
 import delayAsap from '../../../lib/delay-asap';
 import { simulateClick } from '../../../lib/dom/simulate-mouse-event';
 import simulateKey from '../../../lib/dom/simulate-key';
-import querySelector from '../../../lib/dom/querySelectorOrFail';
+import { SelectorError } from '../../../lib/dom/querySelectorOrFail';
 import isElementVisible from '../../../../common/isElementVisible';
 import makeElementChildStream from '../../../lib/dom/make-element-child-stream';
 import {
@@ -316,11 +316,11 @@ class GmailComposeView {
         .takeUntilBy(this.#stopper)
         .map((bodyElement) => {
           this.#seenBodyElement = bodyElement;
-          this.#composeID = this.#element.querySelector<HTMLInputElement>(
-            'input[name="composeid"]',
-          )!.value;
-          this.#messageIDElement = this.#element.querySelector(
-            'input[name="draft"]',
+          this.#composeID = this.#getInputByKeyOrFail(
+            'composeView.composeIdInput',
+          ).value;
+          this.#messageIDElement = this.#getInputByKey(
+            'composeView.draftIdInput',
           )!;
 
           if (!this.#messageIDElement) {
@@ -458,7 +458,9 @@ class GmailComposeView {
   }
 
   #getSubjectChangesStream() {
-    const subjectElement = this.getSubjectInput();
+    const subjectElement = this.#getInputByKeyOrFail(
+      'composeView.subjectInput',
+    );
     return Kefir.fromEvents(subjectElement, 'input').map(() => {
       return {
         eventName: 'subjectChanged' as const,
@@ -589,8 +591,9 @@ class GmailComposeView {
         .error(new Error('Draft is missing sync draft id'));
     }
 
-    const legacyThreadIdElement =
-      this.#element.querySelector<HTMLInputElement>('input[name="lts"]');
+    const legacyThreadIdElement = this.#getInputByKey(
+      'composeView.legacyThreadIdInput',
+    );
     if (
       legacyThreadIdElement &&
       typeof legacyThreadIdElement.value === 'string'
@@ -664,9 +667,7 @@ class GmailComposeView {
   }
 
   setSubject(text: string) {
-    this.#element.querySelector<HTMLInputElement>(
-      'input[name=subjectbox]',
-    )!.value = text;
+    this.#getInputByKeyOrFail('composeView.subjectInput').value = text;
 
     this.#triggerDraftSave();
   }
@@ -853,7 +854,10 @@ class GmailComposeView {
 
   hideNativeStatusBar(): () => void {
     const statusArea = this.getStatusArea();
-    const nativeStatusBar = querySelector(statusArea, 'table');
+    const nativeStatusBar = this.#driver.selectors.querySelectorByKeyOrFail(
+      statusArea,
+      'composeView.nativeStatusBar',
+    );
     const formattingToolbar = this.getFormattingToolbar();
     const isFormattingToolbarOpen =
       formattingToolbar && formattingToolbar.style.display !== 'none';
@@ -905,8 +909,10 @@ class GmailComposeView {
         // so we have replicate this behavior when the native send button isn't
         // visible.
         const statusArea = this.getStatusArea();
-        const focusableEls =
-          statusArea.querySelectorAll<HTMLElement>('[tabindex]');
+        const focusableEls = this.#driver.selectors.querySelectorAllByKey(
+          statusArea,
+          'composeView.statusAreaTabbables',
+        );
         if (focusableEls.length === 0) return;
         const firstVisibleEl = Array.from(focusableEls).find(
           (el) => el.offsetParent !== null,
@@ -1009,9 +1015,9 @@ class GmailComposeView {
       throw new Error('Can only pop out inline reply compose views');
     }
 
-    const popOutBtn = querySelector(
+    const popOutBtn = this.#driver.selectors.querySelectorByKeyOrFail(
       this.#element,
-      '.M9 > [role=menu]:first-child > .SK > [role=menuitem]:last-child',
+      'composeView.popOutMenuItem',
     );
     simulateClick(popOutBtn);
   }
@@ -1031,7 +1037,10 @@ class GmailComposeView {
   #dropzonesVisible(): boolean {
     return (
       find(
-        document.querySelectorAll('body > .aC7:not(.aWP)'),
+        this.#driver.selectors.querySelectorAllByKey(
+          document,
+          'composeView.inlineReplyDropzones',
+        ),
         isElementVisible,
       ) != null
     );
@@ -1042,12 +1051,13 @@ class GmailComposeView {
     // this compose.
     const rect = this.#element.getBoundingClientRect();
 
-    const dropzoneSelector = inline
-      ? 'body > .aC7:not(.aWP)'
-      : 'body > .aC7.aWP';
-    const el = [
-      ...document.querySelectorAll<HTMLElement>(dropzoneSelector),
-    ].find((dropzone) => {
+    const dropzones = this.#driver.selectors.querySelectorAllByKey(
+      document,
+      inline
+        ? 'composeView.inlineReplyDropzones'
+        : 'composeView.windowDropzones',
+    );
+    const el = dropzones.find((dropzone) => {
       if (!isElementVisible(dropzone)) {
         return false;
       }
@@ -1116,11 +1126,22 @@ class GmailComposeView {
   }
 
   isForward(): boolean {
-    return Boolean(this.#element.querySelector('.Un.J-JN-M-I .mI'));
+    return Boolean(
+      this.#driver.selectors.querySelectorByKey(
+        this.#element,
+        'composeView.forwardIcon',
+      ),
+    );
   }
 
   isReply(): boolean {
-    return this.#isInlineReplyForm || !!this.#element.querySelector('.HQ');
+    return (
+      this.#isInlineReplyForm ||
+      !!this.#driver.selectors.querySelectorByKey(
+        this.#element,
+        'composeView.replyMarker',
+      )
+    );
   }
 
   isInlineReplyForm(): boolean {
@@ -1134,11 +1155,17 @@ class GmailComposeView {
   }
 
   getMaybeBodyElement(): HTMLElement | null | undefined {
-    return this.#element.querySelector<HTMLElement>('.Ap [g_editable=true]');
+    return this.#driver.selectors.querySelectorByKey(
+      this.#element,
+      'composeView.body',
+    );
   }
 
   getTopFormElement(): HTMLElement {
-    return querySelector(this.#element, 'td > form');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.topForm',
+    );
   }
 
   getHTMLContent(): string {
@@ -1164,13 +1191,11 @@ class GmailComposeView {
   }
 
   getSubject(): string {
-    return this.getSubjectInput().value;
+    return this.#getInputByKeyOrFail('composeView.subjectInput').value;
   }
 
   getSubjectInput(): HTMLInputElement {
-    return this.#element.querySelector<HTMLInputElement>(
-      'input[name=subjectbox]',
-    )!;
+    return this.#getInputByKey('composeView.subjectInput')!;
   }
 
   getMetadataFormElement(): HTMLElement {
@@ -1180,7 +1205,10 @@ class GmailComposeView {
       throw new Error('Could not find compose container');
     }
 
-    return querySelector(container, 'form.bAs');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      container,
+      'composeView.metadataForm',
+    );
   }
 
   getToRecipients(): ContactNameOptional[] {
@@ -1215,24 +1243,36 @@ class GmailComposeView {
 
     if (!formattingArea) {
       formattingArea = this.#formattingArea =
-        this.#element.querySelector<HTMLElement>('.oc');
+        this.#driver.selectors.querySelectorByKey(
+          this.#element,
+          'composeView.formattingArea',
+        );
     }
 
     return formattingArea;
   }
 
   getFormattingToolbar(): HTMLElement | null | undefined {
-    return this.#element.querySelector<HTMLElement>('.aX');
+    return this.#driver.selectors.querySelectorByKey(
+      this.#element,
+      'composeView.formattingToolbar',
+    );
   }
 
   getFormattingToolbarArrow(): HTMLElement {
     const el = this.getFormattingToolbar();
     if (!el) throw new Error('Failed to find formatting toolbar');
-    return querySelector(el, '.aA4');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      el,
+      'composeView.formattingToolbarArrow',
+    );
   }
 
   getFormattingToolbarToggleButton(): HTMLElement {
-    const innerElement = querySelector(this.#element, '[role=button] .dv');
+    const innerElement = this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.formattingToolbarToggleIcon',
+    );
     const btn = innerElement.closest('[role=button]') as HTMLElement;
     if (!btn) throw new Error('failed to find button');
     return btn;
@@ -1245,7 +1285,10 @@ class GmailComposeView {
   }
 
   getScrollBody(): HTMLElement {
-    var scrollBody = this.#element.querySelector<HTMLElement>('table .GP');
+    var scrollBody = this.#driver.selectors.querySelectorByKey(
+      this.#element,
+      'composeView.scrollBody',
+    );
 
     if (!scrollBody) {
       throw new Error('Failed to find scroll body');
@@ -1255,36 +1298,48 @@ class GmailComposeView {
   }
 
   getStatusArea(): HTMLElement {
-    const statusArea =
-      this.#element.querySelector<HTMLElement>('.aDg .aDj > .aDh');
+    const statusArea = this.#driver.selectors.querySelectorByKey(
+      this.#element,
+      'composeView.statusArea',
+    );
 
     if (!statusArea) throw new Error('Failed to find status area');
     return statusArea;
   }
 
   getInsertMoreArea(): HTMLElement {
-    return querySelector(this.#element, '.eq');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.insertMoreArea',
+    );
   }
 
   getSendButton(): HTMLElement {
-    return querySelector(
+    return this.#driver.selectors.querySelectorByKeyOrFail(
       this.#element,
-      '.IZ .Up div > div[role=button]:not(.Uo):not([aria-haspopup=true]):not([class^=inboxsdk_])',
+      'composeView.sendButton',
     );
   }
 
   getScheduleSendButton(): HTMLElement {
-    return querySelector(this.#element, '[selector="scheduledSend"]');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.scheduleSendButton',
+    );
   }
 
   getMoreSendOptionsButton(): HTMLElement {
-    return querySelector(this.#element, '.hG');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.moreSendOptionsButton',
+    );
   }
 
   // When schedule send is available, this returns the element that contains both buttons.
   getSendButtonGroup(): HTMLElement {
-    const scheduleSend = this.#element.querySelector(
-      '.IZ .Up div > [role=button][aria-haspopup=true]:not([class^=inboxsdk_])',
+    const scheduleSend = this.#driver.selectors.querySelectorByKey(
+      this.#element,
+      'composeView.sendButtonGroupMenuButton',
     );
 
     if (scheduleSend) {
@@ -1299,8 +1354,9 @@ class GmailComposeView {
       return null;
     }
 
-    const sendAndArchiveButton = this.#element.querySelector<HTMLElement>(
-      '.IZ .Up div > div[role=button].Uo:not([aria-haspopup=true]):not([class^=inboxsdk_])',
+    const sendAndArchiveButton = this.#driver.selectors.querySelectorByKey(
+      this.#element,
+      'composeView.sendAndArchiveButton',
     );
 
     if (sendAndArchiveButton) {
@@ -1346,27 +1402,31 @@ class GmailComposeView {
   }
 
   getCloseButton(): HTMLElement {
-    // Prefer legacy <img> titlebar controls; fall back to newer <button class="Ha">.
-    return (
-      this.#element.querySelectorAll<HTMLElement>('.Hm > img')[2] ||
-      querySelector(this.#element, '.Hm .Ha')
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.closeButton',
     );
   }
 
   getMoleSwitchButton(): HTMLElement {
-    // Prefer legacy <img> titlebar controls; fall back to newer <button class="Hq">.
-    return (
-      this.#element.querySelectorAll<HTMLElement>('.Hm > img')[1] ||
-      querySelector(this.#element, '.Hm .Hq')
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.fullscreenButton',
     );
   }
 
   getBottomBarTable(): HTMLElement {
-    return querySelector(this.#element, '.aoP .aDh > table');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.bottomBarTable',
+    );
   }
 
   getDiscardButton(): HTMLElement {
-    return querySelector(this.#element, '.gU .oh');
+    return this.#driver.selectors.querySelectorByKeyOrFail(
+      this.#element,
+      'composeView.discardButton',
+    );
   }
 
   getComposeID(): string {
@@ -1538,10 +1598,10 @@ class GmailComposeView {
     if (minimized !== this.isMinimized()) {
       if (this.#isInlineReplyForm)
         throw new Error('Not implemented for inline compose views');
-      // Prefer legacy <img>; fall back to newer <button class="Hl">.
-      const minimizeButton =
-        this.#element.querySelector<HTMLElement>('.Hm > img') ||
-        querySelector(this.#element, '.Hm .Hl');
+      const minimizeButton = this.#driver.selectors.querySelectorByKeyOrFail(
+        this.#element,
+        'composeView.minimizeButton',
+      );
       simulateClick(minimizeButton);
     }
   }
@@ -1683,11 +1743,23 @@ class GmailComposeView {
     }
   }
 
+  #getInputByKey(key: SelectorKey): HTMLInputElement | null {
+    const input = this.#driver.selectors.querySelectorByKey(this.#element, key);
+    return input instanceof HTMLInputElement ? input : null;
+  }
+
+  #getInputByKeyOrFail(key: SelectorKey): HTMLInputElement {
+    const input = this.#getInputByKey(key);
+    if (!input) {
+      throw new SelectorError(key);
+    }
+    return input;
+  }
+
   // If this compose is a reply, then this gets the message ID of the message
   // we're replying to.
   #getTargetMessageID(): string | null | undefined {
-    const input =
-      this.#element.querySelector<HTMLInputElement>('input[name="rm"]');
+    const input = this.#getInputByKey('composeView.replyTargetMessageIdInput');
     return input &&
       typeof input.value === 'string' &&
       input.value != 'undefined'

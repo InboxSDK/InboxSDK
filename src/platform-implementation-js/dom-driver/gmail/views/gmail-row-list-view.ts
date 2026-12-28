@@ -149,14 +149,20 @@ class GmailRowListView {
 
   _findToolbarElement() {
     /* multiple inbox extra section */
-    const firstTry = this._element.querySelector<HTMLElement>('[gh=mtb]');
+    const firstTry = this._gmailDriver.selectors.querySelectorByKey(
+      this._element,
+      'toolbar.mainToolbar',
+    );
 
     if (firstTry) {
       return firstTry;
     }
 
     const el = find(
-      document.querySelectorAll<HTMLElement>('[gh=tm]'),
+      this._gmailDriver.selectors.querySelectorAllByKey(
+        document,
+        'toolbar.pageToolbar',
+      ),
       (toolbarContainerElement) =>
         toolbarContainerElement.parentElement!.parentElement ===
           (this._element as any).parentElement.parentElement.parentElement
@@ -164,7 +170,12 @@ class GmailRowListView {
         toolbarContainerElement.parentElement!.parentElement ===
           this._element.parentElement,
     );
-    return el ? el.querySelector<HTMLElement>('[gh=mtb]') : null;
+    return el
+      ? this._gmailDriver.selectors.querySelectorByKey(
+          el,
+          'toolbar.mainToolbar',
+        )
+      : null;
   }
 
   // When a new table is added to a row list, if an existing table has had its
@@ -178,11 +189,13 @@ class GmailRowListView {
     const firstTableParent = newTableParent.parentElement.firstElementChild;
 
     if (firstTableParent !== newTableParent && firstTableParent) {
-      const firstCols = firstTableParent.querySelectorAll<HTMLElement>(
-        'table.cf > colgroup > col',
+      const firstCols = this._gmailDriver.selectors.querySelectorAllByKey(
+        firstTableParent,
+        'rowListView.columns',
       );
-      const newCols = newTableParent.querySelectorAll<HTMLElement>(
-        'table.cf > colgroup > col',
+      const newCols = this._gmailDriver.selectors.querySelectorAllByKey(
+        newTableParent,
+        'rowListView.columns',
       );
       assert(Object.is(firstCols.length, newCols.length));
       zip(firstCols, newCols).forEach(([firstCol, newCol]) => {
@@ -236,8 +249,9 @@ class GmailRowListView {
   }
 
   _startWatchingForRowViews() {
-    const tableDivParents = Array.from(
-      this._element.querySelectorAll<HTMLElement>('div.Cp'),
+    const tableDivParents = this._gmailDriver.selectors.querySelectorAllByKey(
+      this._element,
+      'rowListView.tableParents',
     );
     const elementStream = Kefir.merge(
       tableDivParents.map(makeElementChildStream),

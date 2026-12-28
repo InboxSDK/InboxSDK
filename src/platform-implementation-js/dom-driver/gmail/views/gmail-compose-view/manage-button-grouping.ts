@@ -162,7 +162,7 @@ function _doButtonsNeedToGroup(gmailComposeView: GmailComposeView): boolean {
   )
     return false;
 
-  if (areNativeToolbarButtonsGrouped(composeEl)) {
+  if (areNativeToolbarButtonsGrouped(gmailComposeView)) {
     return true;
   }
 
@@ -171,12 +171,19 @@ function _doButtonsNeedToGroup(gmailComposeView: GmailComposeView): boolean {
 
 const toolbarButtonStyles = new WeakMap<HTMLElement, CSSStyleDeclaration>();
 
-function areNativeToolbarButtonsGrouped(composeEl: HTMLElement) {
-  const nativeButtonsContainer = composeEl.querySelector<HTMLElement>('.bAK');
-  const containerWidth = nativeButtonsContainer?.offsetWidth ?? 0;
-  const nativeButtons = Array.from(
-    nativeButtonsContainer?.querySelectorAll<HTMLElement>('.wG') ?? [],
+function areNativeToolbarButtonsGrouped(gmailComposeView: GmailComposeView) {
+  const { selectors } = gmailComposeView.getGmailDriver();
+  const nativeButtonsContainer = selectors.querySelectorByKey(
+    gmailComposeView.getElement(),
+    'composeView.nativeToolbarButtonsContainer',
   );
+  const containerWidth = nativeButtonsContainer?.offsetWidth ?? 0;
+  const nativeButtons = nativeButtonsContainer
+    ? selectors.querySelectorAllByKey(
+        nativeButtonsContainer,
+        'composeView.nativeToolbarButtons',
+      )
+    : [];
 
   let buttonsWidth = 0;
 
@@ -345,8 +352,11 @@ function _collapseGroupButtonToolbar(
   // toolbar and the content. We "jiggle" the scroll position by 1px to trigger Gmails
   // logic to show/hide the shadow border
   const bodyScrollContainer = gmailComposeView
-    .getElement()
-    .querySelector('.qz');
+    .getGmailDriver()
+    .selectors.querySelectorByKey(
+      gmailComposeView.getElement(),
+      'composeView.bodyScrollContainer',
+    );
 
   if (bodyScrollContainer) {
     bodyScrollContainer.scrollTop = bodyScrollContainer.scrollTop - 1;
@@ -380,8 +390,11 @@ function _expandGroupButtonToolbar(
   // toolbar and the content. We "jiggle" the scroll position by 1px to trigger Gmails
   // logic to show/hide the shadow border
   const bodyScrollContainer = gmailComposeView
-    .getElement()
-    .querySelector('.qz');
+    .getGmailDriver()
+    .selectors.querySelectorByKey(
+      gmailComposeView.getElement(),
+      'composeView.bodyScrollContainer',
+    );
 
   if (bodyScrollContainer) {
     bodyScrollContainer.scrollTop = bodyScrollContainer.scrollTop + 1;

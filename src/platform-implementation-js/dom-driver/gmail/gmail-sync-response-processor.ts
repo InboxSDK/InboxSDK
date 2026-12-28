@@ -85,13 +85,10 @@ export function extractThreadsFromSearchResponse(
     .filter(isNotNil);
 }
 
-export function extractThreadsFromSearchResponse_20220909(
-  parsedResponse: any[],
+function extractThreadList_20220909(
+  threadDescriptors: any[],
+  snippets: string[] | null | undefined,
 ): SyncThread[] {
-  const threadDescriptors: any[] | null = parsedResponse && parsedResponse[2];
-
-  if (!threadDescriptors) return [];
-
   return threadDescriptors
     .map((descriptorWrapper, index) => {
       const descriptor = descriptorWrapper[0];
@@ -109,11 +106,7 @@ export function extractThreadsFromSearchResponse_20220909(
             : descriptor[19],
         rawResponse: descriptorWrapper,
         extraMetaData: {
-          snippet:
-            (parsedResponse[14] &&
-              parsedResponse[14][0] &&
-              parsedResponse[14][0][index]) ||
-            '',
+          snippet: (snippets && snippets[index]) || '',
           syncMessageData: descriptor[4].map((md: any) => ({
             syncMessageID: md[0],
             oldMessageID: md[55],
@@ -123,6 +116,34 @@ export function extractThreadsFromSearchResponse_20220909(
       };
     })
     .filter(isNotNil);
+}
+
+export function extractThreadsFromSearchResponse_20220909(
+  parsedResponse: any[],
+): SyncThread[] {
+  const threadDescriptors: any[] | null = parsedResponse && parsedResponse[2];
+
+  if (Array.isArray(threadDescriptors)) {
+    return extractThreadList_20220909(
+      threadDescriptors,
+      parsedResponse[14] && parsedResponse[14][0],
+    );
+  }
+
+  // ViewType 123 (Most relevant) returns threads inside sectioned arrays at index 19.
+  const sections: any[] | null = parsedResponse && parsedResponse[19];
+  if (Array.isArray(sections)) {
+    return sections.flatMap((section) => {
+      const sectionThreads: any[] | null = section && section[1];
+      if (!Array.isArray(sectionThreads)) return [];
+      return extractThreadList_20220909(
+        sectionThreads,
+        section[3] && section[3][0],
+      );
+    });
+  }
+
+  return [];
 }
 
 export function extractThreadsFromThreadResponse(
@@ -373,11 +394,67 @@ export function replaceThreadsInSearchResponse(
   return JSON.stringify(parsedResponse);
 }
 
+function buildSnippetsMeta_20220909(
+  existingSnippetsMeta: any[] | null | undefined,
+  replacementThreads: SyncThread[],
+): any[] {
+  const next = Array.isArray(existingSnippetsMeta)
+    ? [...existingSnippetsMeta]
+    : [];
+  next[0] = replacementThreads.map(
+    ({ extraMetaData }) => extraMetaData.snippet,
+  );
+
+  if (
+    Array.isArray(next[1]) &&
+    next[1].length > 0 &&
+    Array.isArray(next[1][0]?.[0])
+  ) {
+    // 2023-04-19 gmail change
+    next[1] = replacementThreads.map(({ extraMetaData }) => [
+      [extraMetaData.syncMessageData[0].syncMessageID],
+    ]);
+  } else {
+    next[1] = replacementThreads.map(({ extraMetaData }) =>
+      extraMetaData.syncMessageData.map(({ syncMessageID }) => syncMessageID),
+    );
+  }
+
+  return next;
+}
+
 export function replaceThreadsInSearchResponse_20220909(
   parsedResponse: any[],
   replacementThreads: SyncThread[],
   _unused: { start: number; total?: number | 'MANY' }, // TODO why is this unused?
 ): string {
+  const isSectionedResponse =
+    !Array.isArray(parsedResponse[2]) &&
+    Array.isArray(parsedResponse[19]) &&
+    Array.isArray(parsedResponse[19][0]);
+
+  if (isSectionedResponse) {
+    const section = [...parsedResponse[19][0]];
+
+    if (section[1] || replacementThreads.length) {
+      section[1] = replacementThreads.map(({ rawResponse }, index) => {
+        const res = [...rawResponse];
+        res[1] = index;
+        return res;
+      });
+    }
+
+    if (
+      (Array.isArray(section[3]) && section[3].length > 0) ||
+      replacementThreads.length
+    ) {
+      section[3] = buildSnippetsMeta_20220909(section[3], replacementThreads);
+    }
+
+    parsedResponse[19] = [section];
+    return JSON.stringify(parsedResponse);
+  }
+
   if (parsedResponse[2] || replacementThreads.length) {
     parsedResponse[2] = replacementThreads.map(({ rawResponse }, index) => {
       const res = [...rawResponse];
@@ -387,25 +464,10 @@ export function replaceThreadsInSearchResponse_20220909(
   }
 
   if (parsedResponse[14] || replacementThreads.length) {
-    parsedResponse[14] = [...parsedResponse[14]];
-    parsedResponse[14][0] = replacementThreads.map(
-      ({ extraMetaData }) => extraMetaData.snippet,
+    parsedResponse[14] = buildSnippetsMeta_20220909(
+      parsedResponse[14],
+      replacementThreads,
     );
-
-    if (
-      Array.isArray(parsedResponse[14][1]) &&
-      parsedResponse[14][1].length > 0 &&
-      Array.isArray(parsedResponse[14][1][0][0])
-    ) {
-      // 2023-04-19 gmail change
-      parsedResponse[14][1] = replacementThreads.map(({ extraMetaData }) => [
-        [extraMetaData.syncMessageData[0].syncMessageID],
-      ]);
-    } else {
-      parsedResponse[14][1] = replacementThreads.map(({ extraMetaData }) =>
-        extraMetaData.syncMessageData.map(({ syncMessageID }) => syncMessageID),
-      );
-    }
   }
 
   return JSON.stringify(parsedResponse);

@@ -401,3 +401,94 @@ test('missing threads in response', async () => {
     ),
   );
 });
+
+test('reorders ViewType 123 sectioned search responses', async () => {
+  const makeSectionedThread = (
+    subject: string,
+    syncThreadID: string,
+    oldGmailThreadID: string,
+    syncMessageID: string,
+    date: number,
+    rank: number,
+  ) => {
+    const md: any[] = new Array(56).fill(null);
+    md[0] = syncMessageID;
+    md[6] = String(date);
+    md[17] = String(date);
+    md[30] = String(date);
+
+    const descriptor: any[] = new Array(20).fill(null);
+    descriptor[0] = subject;
+    descriptor[1] = subject + ' snippet';
+    descriptor[2] = String(date);
+    descriptor[3] = syncThreadID;
+    descriptor[4] = [md];
+    descriptor[7] = String(date);
+    descriptor[19] = oldGmailThreadID;
+    return [descriptor, rank];
+  };
+
+  const original = new Array(20).fill(null);
+  original[0] = 0;
+  original[19] = [
+    [
+      2,
+      [
+        makeSectionedThread(
+          'Older',
+          'thread-f:1',
+          '168a6018f86576ac',
+          'msg-f:1',
+          1700000001000,
+          302082,
+        ),
+        makeSectionedThread(
+          'Newer',
+          'thread-f:2',
+          '168ab8987a3b61b3',
+          'msg-f:2',
+          1700000002000,
+          298266,
+        ),
+      ],
+      1,
+      [
+        ['Older snippet', 'Newer snippet'],
+        [[['msg-f:1']], [['msg-f:2']]],
+      ],
+    ],
+  ];
+  const originalJson = JSON.stringify(original);
+
+  const tester = new ShowCustomThreadListTester({
+    onActivate() {
+      return {
+        hasMore: false,
+        threads: ['168ab8987a3b61b3', '168a6018f86576ac'],
+      };
+    },
+    threadAndRfcIds: [
+      ['168ab8987a3b61b3', '<newer@example.com>'],
+      ['168a6018f86576ac', '<older@example.com>'],
+    ],
+    expectedSearchQuery:
+      'rfc822msgid:<newer@example.com> OR rfc822msgid:<older@example.com>',
+    start: 0,
+    getOriginalSearchResponse: async () => originalJson,
+  });
+
+  const setCustomListResults = await tester.runAndGetSetCustomListResults();
+  const reorderedThreads =
+    GSRP.extractThreadsFromSearchResponse(setCustomListResults);
+  expect(reorderedThreads.map((t) => t.oldGmailThreadID)).toEqual([
+    '168ab8987a3b61b3',
+    '168a6018f86576ac',
+  ]);
+  const parsed = JSON.parse(setCustomListResults);
+  expect(parsed[2]).toBeNull();
+  expect(parsed[14]).toBeNull();
+  expect(parsed[19][0][3]).toEqual([
+    ['Newer snippet', 'Older snippet'],
+    [[['msg-f:2']], [['msg-f:1']]],
+  ]);
+});

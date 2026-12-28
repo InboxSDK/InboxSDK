@@ -215,3 +215,171 @@ it('replaceThreadsInSearchResponse works', () => {
   );
   expect(JSON.parse(newResponse)).toEqual(responesShouldLookLike);
 });
+
+describe('20220909 sectioned search responses (ViewType 123 / Most relevant)', () => {
+  function makeMessageDescriptor(
+    syncMessageID: string,
+    date: number,
+    oldMessageID?: string,
+  ) {
+    const md: any[] = new Array(56).fill(null);
+    md[0] = syncMessageID;
+    md[6] = String(date);
+    if (oldMessageID) md[55] = oldMessageID;
+    return md;
+  }
+
+  function makeThreadWrapper(opts: {
+    subject: string;
+    snippet: string;
+    syncThreadID: string;
+    oldGmailThreadID: string;
+    syncMessageID: string;
+    date: number;
+    rank: number;
+  }) {
+    const descriptor: any[] = new Array(20).fill(null);
+    descriptor[0] = opts.subject;
+    descriptor[1] = opts.snippet;
+    descriptor[2] = String(opts.date);
+    descriptor[3] = opts.syncThreadID;
+    descriptor[4] = [makeMessageDescriptor(opts.syncMessageID, opts.date)];
+    descriptor[7] = String(opts.date);
+    descriptor[19] = opts.oldGmailThreadID;
+    return [descriptor, opts.rank];
+  }
+
+  function makeSectionedResponse(
+    wrappers: any[] | null,
+    snippetsMeta: any[],
+    hasMore = wrappers && wrappers.length > 0 ? 1 : 0,
+  ) {
+    const res: any[] = new Array(20).fill(null);
+    res[0] = 0;
+    res[19] = [[2, wrappers, hasMore, snippetsMeta]];
+    return JSON.stringify(res);
+  }
+
+  it('extracts threads from sectioned response at index 19', () => {
+    const t1 = makeThreadWrapper({
+      subject: 'First subject',
+      snippet: 'First preview',
+      syncThreadID: 'thread-f:1001',
+      oldGmailThreadID: '1a252ebae2c7a8a7',
+      syncMessageID: 'msg-f:1001',
+      date: 1700000001000,
+      rank: 302082,
+    });
+    const t2 = makeThreadWrapper({
+      subject: 'Second subject',
+      snippet: 'Second preview',
+      syncThreadID: 'thread-f:1002',
+      oldGmailThreadID: '1a285d31b38556c2',
+      syncMessageID: 'msg-f:1002',
+      date: 1700000002000,
+      rank: 298266,
+    });
+
+    const response = makeSectionedResponse(
+      [t1, t2],
+      [
+        ['Highlighted first snippet', 'Highlighted second snippet'],
+        [[['msg-f:1001']], [['msg-f:1002']]],
+      ],
+    );
+
+    const threads = GSRP.extractThreadsFromSearchResponse(response);
+    expect(threads).toEqual([
+      {
+        subject: 'First subject',
+        snippet: 'First preview',
+        syncThreadID: 'thread-f:1001',
+        oldGmailThreadID: '1a252ebae2c7a8a7',
+        rawResponse: t1,
+        extraMetaData: {
+          snippet: 'Highlighted first snippet',
+          syncMessageData: [
+            {
+              syncMessageID: 'msg-f:1001',
+              oldMessageID: null,
+              date: 1700000001000,
+            },
+          ],
+        },
+      },
+      {
+        subject: 'Second subject',
+        snippet: 'Second preview',
+        syncThreadID: 'thread-f:1002',
+        oldGmailThreadID: '1a285d31b38556c2',
+        rawResponse: t2,
+        extraMetaData: {
+          snippet: 'Highlighted second snippet',
+          syncMessageData: [
+            {
+              syncMessageID: 'msg-f:1002',
+              oldMessageID: null,
+              date: 1700000002000,
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('returns empty array for empty sectioned response', () => {
+    const emptyResponse = makeSectionedResponse(null, [], 0);
+    expect(GSRP.extractThreadsFromSearchResponse(emptyResponse)).toEqual([]);
+  });
+
+  it('replaces and reorders threads in sectioned response without populating index 2 or 14', () => {
+    const t1 = makeThreadWrapper({
+      subject: 'First subject',
+      snippet: 'First preview',
+      syncThreadID: 'thread-f:1001',
+      oldGmailThreadID: '1a252ebae2c7a8a7',
+      syncMessageID: 'msg-f:1001',
+      date: 1700000001000,
+      rank: 302082,
+    });
+    const t2 = makeThreadWrapper({
+      subject: 'Second subject',
+      snippet: 'Second preview',
+      syncThreadID: 'thread-f:1002',
+      oldGmailThreadID: '1a285d31b38556c2',
+      syncMessageID: 'msg-f:1002',
+      date: 1700000002000,
+      rank: 298266,
+    });
+
+    const originalResponse = makeSectionedResponse(
+      [t1, t2],
+      [
+        ['Highlighted first snippet', 'Highlighted second snippet'],
+        [[['msg-f:1001']], [['msg-f:1002']]],
+      ],
+    );
+
+    const extracted = GSRP.extractThreadsFromSearchResponse(originalResponse);
+    const replaced = JSON.parse(
+      GSRP.replaceThreadsInSearchResponse(
+        originalResponse,
+        [...extracted].reverse(),
+        { start: 0 },
+      ),
+    );
+
+    expect(replaced[2]).toBeNull();
+    expect(replaced[14]).toBeNull();
+    expect(replaced[19][0][0]).toBe(2);
+    expect(replaced[19][0][1].map((w: any) => w[0][3])).toEqual([
+      'thread-f:1002',
+      'thread-f:1001',
+    ]);
+    expect(replaced[19][0][1].map((w: any) => w[1])).toEqual([0, 1]);
+    expect(replaced[19][0][3]).toEqual([
+      ['Highlighted second snippet', 'Highlighted first snippet'],
+      [[['msg-f:1002']], [['msg-f:1001']]],
+    ]);
+  });
+});

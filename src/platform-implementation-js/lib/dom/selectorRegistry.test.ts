@@ -87,9 +87,25 @@ describe('with no config loaded', () => {
       registry.querySelectorByKeyOrFail(empty, 'composeView.titleBarTable'),
     ).toThrow('composeView.titleBarTable');
   });
+
+  test('a key is described by its bundled candidates', () => {
+    expect(new SelectorRegistry().describeKey('threadView.idElement')).toBe(
+      'threadView.idElement ([data-legacy-thread-id])',
+    );
+  });
 });
 
 describe('with a config loaded', () => {
+  test('a key is described with its override candidates first', () => {
+    const registry = new SelectorRegistry({
+      overrides: { 'threadView.idElement': ['.hotfix'] },
+    });
+
+    expect(registry.describeKey('threadView.idElement')).toBe(
+      'threadView.idElement (.hotfix || [data-legacy-thread-id])',
+    );
+  });
+
   test('an empty config is indistinguishable from no config', () => {
     const registry = new SelectorRegistry({ overrides: {} });
     const root = composeRoot(true);
@@ -156,6 +172,36 @@ describe('with a config loaded', () => {
     expect(registry.querySelectorByKey(root, 'composeView.titleBarTable')).toBe(
       root.querySelector('table'),
     );
+  });
+
+  test('an override changes the classes to build with', () => {
+    const registry = new SelectorRegistry({
+      overrides: { 'appMenu.itemIcon': ['.V6.CL.brand-new'] },
+    });
+
+    expect(registry.classNamesByKey('appMenu.itemIcon')).toEqual([
+      'V6',
+      'CL',
+      'brand-new',
+    ]);
+  });
+
+  test('an override that asks for more than classes is skipped for building', () => {
+    const bundled = new SelectorRegistry().classNamesByKey('appMenu.itemIcon');
+
+    for (const selector of [
+      'div.V6',
+      '.V6[role=link]',
+      '.Xa > .V6',
+      '.V6:not(.CL)',
+      '.V6::before',
+    ]) {
+      const registry = new SelectorRegistry({
+        overrides: { 'appMenu.itemIcon': [selector] },
+      });
+
+      expect(registry.classNamesByKey('appMenu.itemIcon')).toEqual(bundled);
+    }
   });
 
   test('one registry cannot see another registry config', () => {

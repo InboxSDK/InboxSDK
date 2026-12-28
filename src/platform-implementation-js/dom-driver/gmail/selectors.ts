@@ -50,6 +50,378 @@ export const GMAIL_SELECTORS = {
   'composeView.titleBarColorBodyInner': ['.nH.Hy.aXJ .l.m > .l.n'],
 
   /**
+   * The title-bar button that minimizes the compose window, or restores it
+   * while it is minimized.
+   * Root: compose root.
+   */
+  'composeView.minimizeButton': [
+    // Prefer legacy <img>; fall back to newer <button class="Hl">.
+    '.Hm > img',
+    '.Hm .Hl',
+    // Gmail swaps Hl for Hk while the compose window is minimized.
+    '.Hm .Hk',
+  ],
+
+  /**
+   * The title-bar button that switches the compose window between the mole
+   * and fullscreen.
+   * Root: compose root.
+   */
+  'composeView.fullscreenButton': [
+    // Prefer legacy <img> titlebar controls; fall back to newer <button class="Hq">.
+    '.Hm > img:nth-of-type(2)',
+    '.Hm .Hq',
+  ],
+
+  /**
+   * The title-bar button that closes the compose window.
+   * Root: compose root.
+   */
+  'composeView.closeButton': [
+    // Prefer legacy <img> titlebar controls; fall back to newer <button class="Ha">.
+    '.Hm > img:nth-of-type(3)',
+    '.Hm .Ha',
+  ],
+
+  /**
+   * The input holding the compose id.
+   * Root: compose root.
+   */
+  'composeView.composeIdInput': ['input[name="composeid"]'],
+
+  /**
+   * The input holding the draft's message id.
+   * Root: compose root.
+   */
+  'composeView.draftIdInput': ['input[name="draft"]'],
+
+  /**
+   * The input holding the legacy id of the thread a reply belongs to.
+   * Root: compose root.
+   */
+  'composeView.legacyThreadIdInput': ['input[name="lts"]'],
+
+  /**
+   * The subject input.
+   * Root: compose root.
+   */
+  'composeView.subjectInput': ['input[name=subjectbox]'],
+
+  /**
+   * The input holding the from address.
+   * Root: compose root.
+   */
+  'composeView.fromInput': ['input[name="from"]'],
+
+  /**
+   * The input holding the id of the message a reply answers.
+   * Root: compose root.
+   */
+  'composeView.replyTargetMessageIdInput': ['input[name="rm"]'],
+
+  /**
+   * The native Send button, not Send and Archive or an SDK button.
+   * Root: compose root.
+   */
+  'composeView.sendButton': [
+    '.IZ .Up div > div[role=button]:not(.Uo):not([aria-haspopup=true]):not([class^=inboxsdk_])',
+  ],
+
+  /**
+   * The button beside Send that opens the schedule send menu.
+   * Root: compose root.
+   */
+  'composeView.scheduleSendButton': ['[selector="scheduledSend"]'],
+
+  /**
+   * The more send options button beside Send; Enter on it opens the schedule
+   * send menu.
+   * Root: compose root.
+   */
+  'composeView.moreSendOptionsButton': ['.hG'],
+
+  /**
+   * The menu button in the send button group, matched the way
+   * `composeView.sendButton` is. Its parent holds both Send and this button.
+   * Root: compose root.
+   */
+  'composeView.sendButtonGroupMenuButton': [
+    '.IZ .Up div > [role=button][aria-haspopup=true]:not([class^=inboxsdk_])',
+  ],
+
+  /**
+   * The native Send and Archive button, present in replies.
+   * Root: compose root.
+   */
+  'composeView.sendAndArchiveButton': [
+    '.IZ .Up div > div[role=button].Uo:not([aria-haspopup=true]):not([class^=inboxsdk_])',
+  ],
+
+  /**
+   * The discard draft button in the bottom toolbar.
+   * Root: compose root.
+   */
+  'composeView.discardButton': ['.gU .oh'],
+
+  /**
+   * The editable message body.
+   * Root: compose root.
+   */
+  'composeView.body': ['.Ap [g_editable=true]'],
+
+  /**
+   * The form at the top of the compose window, which holds the recipients.
+   * Root: compose root.
+   */
+  'composeView.topForm': ['td > form'],
+
+  /**
+   * The form holding the compose window's metadata inputs.
+   * Root: the `.aoP` ancestor of `composeView.body`.
+   */
+  'composeView.metadataForm': ['form.bAs'],
+
+  /**
+   * The scrolling area around the message body.
+   * Root: compose root.
+   */
+  'composeView.scrollBody': ['table .GP'],
+
+  /**
+   * The formatting cell in the bottom toolbar; the SDK action toolbar goes
+   * before it.
+   * Root: compose root.
+   */
+  'composeView.formattingArea': ['.oc'],
+
+  /**
+   * The formatting toolbar that opens above the bottom toolbar.
+   * Root: compose root.
+   */
+  'composeView.formattingToolbar': ['.aX'],
+
+  /**
+   * The arrow under the formatting toolbar.
+   * Root: `composeView.formattingToolbar`.
+   */
+  'composeView.formattingToolbarArrow': ['.aA4'],
+
+  /**
+   * The icon of the button that shows and hides the formatting toolbar. The
+   * code walks up to its `role=button` ancestor, so stay at the icon.
+   * Root: compose root.
+   */
+  'composeView.formattingToolbarToggleIcon': ['[role=button] .dv'],
+
+  /**
+   * The insert more area, which is shifted when SDK buttons move the
+   * formatting area.
+   * Root: compose root.
+   */
+  'composeView.insertMoreArea': ['.eq'],
+
+  /**
+   * The element inside `composeView.scrollBody` that scrolls the message body.
+   * Root: compose root or `composeView.scrollBody`.
+   */
+  'composeView.bodyScrollContainer': ['.qz'],
+
+  /**
+   * The bottom toolbar container holding Gmail's own buttons, measured to tell
+   * whether Gmail has grouped them.
+   * Root: compose root.
+   */
+  'composeView.nativeToolbarButtonsContainer': ['.bAK'],
+
+  /**
+   * Gmail's own bottom toolbar buttons, measured against their container.
+   * Root: `composeView.nativeToolbarButtonsContainer`.
+   */
+  'composeView.nativeToolbarButtons': ['.wG'],
+
+  /**
+   * The table that lays out the bottom toolbar.
+   * Root: compose root.
+   */
+  'composeView.bottomBarTable': ['.aoP .aDh > table'],
+
+  /**
+   * The status area at the bottom of the compose window, which status bars are
+   * added to.
+   * Root: compose root.
+   */
+  'composeView.statusArea': ['.aDg .aDj > .aDh'],
+
+  /**
+   * The native status bar of an inline reply, which SDK status bars are
+   * inserted into.
+   * Root: compose root.
+   */
+  'composeView.inlineReplyStatusBar': ['.iN > tbody .aDj .aDh .IZ'],
+
+  /**
+   * Gmail's own status bar, hidden while an SDK status bar replaces it.
+   * Root: `composeView.statusArea`.
+   */
+  'composeView.nativeStatusBar': ['table'],
+
+  /**
+   * The focusable elements in the status area, including SDK status bars.
+   * Root: `composeView.statusArea`.
+   */
+  'composeView.statusAreaTabbables': ['[tabindex]'],
+
+  /**
+   * The compose table that SDK compose notices are inserted into.
+   * Root: compose root.
+   */
+  'composeView.noticeContainer': ['.iN'],
+
+  /**
+   * The pop out item in an inline reply's response type menu.
+   * Root: compose root.
+   */
+  'composeView.popOutMenuItem': [
+    '.M9 > [role=menu]:first-child > .SK > [role=menuitem]:last-child',
+  ],
+
+  /**
+   * The edit subject item in a reply's response type menu.
+   * Root: compose root.
+   */
+  'composeView.editSubjectMenuItem': [
+    'div.J-M.jQjAxd.HX[role=menu] > div.SK.AX > [role=menuitem]:nth-last-child(2)',
+  ],
+
+  /**
+   * The dots button that shows the trimmed quoted content of a reply.
+   * Root: compose root.
+   */
+  'composeView.showTrimmedContentButton': ['.ajR'],
+
+  /**
+   * The from address menu, whose children are the address choices.
+   * Root: compose root.
+   */
+  'composeView.fromChoiceMenu': [
+    'div.J-M.jQjAxd.J-M-awS[role=menu] > div.SK.AX',
+  ],
+
+  /**
+   * The from address choices; each one's `value` is the address.
+   * Root: `composeView.fromChoiceMenu`.
+   */
+  'composeView.fromChoiceItems': [':scope > div[value][role=menuitem]'],
+
+  /**
+   * The icon of a reply's response type button; its class changes between
+   * reply and forward.
+   * Root: compose root.
+   */
+  'composeView.responseTypeIcon': ['.J-J5-Ji .J-JN-M-I-Jm > img'],
+
+  /**
+   * The forward icon in the response type button; present only on forwards.
+   * Root: compose root.
+   */
+  'composeView.forwardIcon': ['.Un.J-JN-M-I .mI'],
+
+  /**
+   * An element whose presence marks the compose as a reply.
+   * Root: compose root.
+   */
+  'composeView.replyMarker': ['.HQ'],
+
+  /**
+   * The first column of the table holding `composeView.formattingArea`; the
+   * SDK action toolbar's columns are inserted after it.
+   * Root: that table.
+   */
+  'composeView.formattingAreaColumn': ['colgroup col'],
+
+  /**
+   * The Cc link that opens the Cc row.
+   * Root: compose root.
+   */
+  'composeView.ccLink': ['span.pE[role=link]'],
+
+  /**
+   * The Bcc link that opens the Bcc row.
+   * Root: compose root.
+   */
+  'composeView.bccLink': ['span.pB[role=link]'],
+
+  /**
+   * The Cc link in the old recipient fields.
+   * Root: compose root.
+   */
+  'composeView.legacyCcLink': ['span.aB.gQ.pE'],
+
+  /**
+   * The Bcc link in the old recipient fields.
+   * Root: compose root.
+   */
+  'composeView.legacyBccLink': ['span.aB.gQ.pB'],
+
+  /**
+   * The text input of a To, Cc or Bcc row, which addresses are pasted into.
+   * Root: the row's `[role=listbox]`.
+   */
+  'composeView.recipientInput': [
+    'input[role=combobox][aria-autocomplete=list]',
+  ],
+
+  /**
+   * The remove buttons on the address chips of a To, Cc or Bcc row.
+   * Root: the row's `[role=listbox]`.
+   */
+  'composeView.recipientChipRemoveButtons': [
+    'div[role=option][data-name] div.afX[aria-label]',
+  ],
+
+  /**
+   * The text area of a To, Cc or Bcc row in the old recipient fields.
+   * Root: the row's `tr`.
+   */
+  'composeView.legacyRecipientTextarea': ['textarea.vO'],
+
+  /**
+   * The remove buttons on the address chips in the old recipient fields.
+   * Root: the row's `tr`.
+   */
+  'composeView.legacyRecipientChipRemoveButtons': ['.vR .vM'],
+
+  /**
+   * The collapsed recipients summary; focusing it opens the recipient rows.
+   * Root: compose root.
+   */
+  'composeView.recipientsSummary': ['div.aoD.hl'],
+
+  /**
+   * The file drop zones over inline replies while a file is dragged.
+   * Root: `document`.
+   */
+  'composeView.inlineReplyDropzones': ['body > .aC7:not(.aWP)'],
+
+  /**
+   * The file drop zones over compose windows while a file is dragged.
+   * Root: `document`.
+   */
+  'composeView.windowDropzones': ['body > .aC7.aWP'],
+
+  /**
+   * The button groups of the main toolbar.
+   * Root: `toolbar.mainToolbar`.
+   */
+  'toolbar.sections': ['.G-Ni'],
+
+  /**
+   * The buttons directly inside the main toolbar's sections.
+   * Root: `toolbar.mainToolbar`.
+   */
+  'toolbar.sectionButtons': ['.G-Ni > [role=button]'],
+
+  /**
    * Native button used to identify the Inbox-state toolbar section.
    * Root: one `.G-Ni` section.
    */
@@ -81,6 +453,12 @@ export const GMAIL_SELECTORS = {
    * Root: one `.G-Ni` section. Kept separate so a real Move section wins.
    */
   'toolbar.moveSectionFallbackButton': ['.aFj'],
+
+  /**
+   * The toolbar's More menus; the open one is the one not hidden.
+   * Root: `document`.
+   */
+  'toolbar.moreMenus': ['.J-M.aX0.aYO.jQjAxd'],
 
   /**
    * Body of an open message.
@@ -193,13 +571,45 @@ export const GMAIL_SELECTORS = {
    * The element the SDK's own attachment area is inserted before.
    * Root: message element.
    */
-  'messageView.attachmentAreaAnchor': ['.hi'],
+  'messageView.attachmentAreaAnchor': [
+    // 2026 message layout: Gmail puts its own attachment area before this
+    'div.WhmR8e',
+    // the element after the message body, in case that class changes
+    '.ii.gt + div',
+    '.hi',
+  ],
+
+  /**
+   * The attachment cards in an attachment area.
+   * Root: `messageView.attachmentArea`.
+   */
+  'messageView.attachmentCards': ['.aQH > span'],
 
   /**
    * The recipients' spans in a message header; each carries `email` and `name`.
    * Root: message element.
    */
   'messageView.recipientSpans': ['.hb span[email]'],
+
+  /**
+   * The contacts in the message details popup; each carries `email`, and
+   * `name` when Gmail knows it.
+   * Root: `document`.
+   */
+  'messageView.detailsContacts': ['.ajC [email]'],
+
+  /**
+   * The message details popup, kept in the DOM with `visibility: hidden` while
+   * closed.
+   * Root: message element.
+   */
+  'messageView.detailsPopup': ['.ajA.SK'],
+
+  /**
+   * The button that opens and closes the message details popup.
+   * Root: message element.
+   */
+  'messageView.detailsButton': ['.ajy[aria-haspopup=true]'],
 
   /**
    * The thread's subject heading. Read for its text, or walked child by child
@@ -304,6 +714,29 @@ export const GMAIL_SELECTORS = {
   ],
 
   /**
+   * The collapsed messages folded behind a "N older messages" row.
+   * Root: thread element.
+   */
+  'threadView.superCollapsedMessages': ['.kQ'],
+
+  /**
+   * The bars under the last message that hold Reply and Forward; one can be
+   * hidden.
+   * Root: thread element.
+   */
+  'threadView.bottomReplyToolbars': ['.amn'],
+
+  /**
+   * The open thread's container in the main content.
+   * Root: `document`.
+   */
+  'threadView.container': [
+    '[role=main] .g.id table.Bs > tr',
+    // 2023-11-16 thread-view redesign
+    '[role=main] .g.id .a98.iY',
+  ],
+
+  /**
    * The element holding the list toolbar and the thread list.
    * Root: the row list element container.
    */
@@ -314,6 +747,24 @@ export const GMAIL_SELECTORS = {
    * Root: `routeView.rowListWrapper`.
    */
   'routeView.listToolbar': ['[gh=tm]', '.G-atb'],
+
+  /**
+   * Gmail's refresh button in thread lists.
+   * Root: `toolbar.pageToolbar`.
+   */
+  'routeView.refreshButton': ['div.T-I.nu'],
+
+  /**
+   * The containers Gmail adds each thread list table to.
+   * Root: the row list element container.
+   */
+  'rowListView.tableParents': ['div.Cp'],
+
+  /**
+   * The column elements of a thread list table, whose widths are kept in sync.
+   * Root: a child of `rowListView.tableParents`.
+   */
+  'rowListView.columns': ['table.cf > colgroup > col'],
 
   /**
    * The left nav column.
@@ -347,6 +798,46 @@ export const GMAIL_SELECTORS = {
    * Root: `document`.
    */
   'appMenu.header': ['.oy8Mbf.qp'],
+
+  /**
+   * The first item in the app menu, which Gmail shows only when Chat or Meet is
+   * on.
+   * Root: `document`.
+   */
+  'appMenu.firstItem': ['div[role=navigation] > :nth-child(1).Xa'],
+
+  /**
+   * The app menu nav while the main menu button has hidden its collapsible
+   * panel.
+   * Root: `document`.
+   */
+  'appMenu.collapsedNav': ['div[role=navigation].aBA'],
+
+  /**
+   * The Chat item in the app menu, which Gmail shows only when Chat is on.
+   * Root: `document`.
+   */
+  'appMenu.chatItem': ['div[role=navigation] > .ao4'],
+
+  /**
+   * An app menu item. The SDK builds its own from the first candidate's
+   * classes, so candidates are classes only.
+   * Root: `appMenu.container`.
+   */
+  'appMenu.item': ['.Xa'],
+
+  /**
+   * An app menu item's icon, built like `appMenu.item`. Gmail build 20261130
+   * shows it only with `VYYVGd`.
+   * Root: `appMenu.item`.
+   */
+  'appMenu.itemIcon': ['.V6.CL.VYYVGd', '.V6.CL'],
+
+  /**
+   * An app menu item's heading, built like `appMenu.item`.
+   * Root: `appMenu.item`.
+   */
+  'appMenu.itemHeading': ['.apW'],
 
   /**
    * The Hangouts buttons at the bottom of the left nav.
@@ -384,6 +875,12 @@ export const GMAIL_SELECTORS = {
    * Root: `document`.
    */
   'companionSidebar.iconRail': ['.brC-aT5-aOt-Jw'],
+
+  /**
+   * The button at the bottom right that hides and shows the icon rail.
+   * Root: `document`.
+   */
+  'companionSidebar.collapseButton': ['.aT5-aOt-I[role=button]'],
 
   /**
    * The add-on sidebar. Only for Gmailv1 + Gmailv2-before-2018-07-30?
@@ -431,6 +928,26 @@ export const GMAIL_SELECTORS = {
   'leftNav.nativeItemList': ['.aeN .n3'],
 
   /**
+   * A row in the list of Gmail's own nav items; its height shows the display
+   * density.
+   * Root: `document`.
+   */
+  'leftNav.nativeItem': ['.aim'],
+
+  /**
+   * The label of one of Gmail's own nav items; its text colour shows whether
+   * the frame uses a dark theme.
+   * Root: `document`.
+   */
+  'leftNav.nativeItemLabel': ['.aio'],
+
+  /**
+   * The content box inside one of Gmail's own nav items.
+   * Root: `document`.
+   */
+  'leftNav.nativeItemContent': ['.TO .TN'],
+
+  /**
    * The section beside the left nav that holds the current route.
    * Root: `document`.
    */
@@ -461,6 +978,16 @@ export const GMAIL_SELECTORS = {
    * Root: `document`.
    */
   'routeView.previewPaneContainer': ['div[role=main] .aia'],
+
+  /**
+   * The open thread's container inside the preview pane.
+   * Root: `routeView.previewPaneContainer`.
+   */
+  'routeView.previewPaneThreadContainer': [
+    'table.Bs > tr',
+    // 2023-11-30 thread-view redesign
+    '.ao9:has(.a98.iY, .apa)',
+  ],
 
   /**
    * The search box input in the Gmail header.
@@ -496,10 +1023,52 @@ export const GMAIL_SELECTORS = {
   ],
 
   /**
+   * The signed-in user's name in the Google bar.
+   * Root: `document`.
+   */
+  'header.accountName': ['div.gb_w div.gb_B .gb_D'],
+
+  /**
+   * The "Manage your Google Account" links in the account switcher; the first
+   * one's siblings hold the current account's name, then its email address.
+   * Root: `document`.
+   */
+  'header.accountSwitcherManageLinks': [
+    '[role=banner] div[aria-label] div div a[href^="https://myaccount.google."]',
+  ],
+
+  /**
+   * The other signed-in accounts in the account switcher; each holds the
+   * account's name, then its email address.
+   * Root: `document`.
+   */
+  'header.accountSwitcherOtherAccounts': [
+    '[role=banner] div[aria-label] div > a[target="_blank"] > img + div',
+  ],
+
+  /**
    * The back button in a thread's toolbar.
    * Root: page toolbar.
    */
   'toolbar.backButton': ['.lS'],
+
+  /**
+   * The toolbar above the main content, for both thread lists and threads.
+   * Root: `document`.
+   */
+  'toolbar.pageToolbar': ['[gh=tm]'],
+
+  /**
+   * The main toolbar, where the SDK adds its toolbar buttons.
+   * Root: `toolbar.pageToolbar`, or a row list element.
+   */
+  'toolbar.mainToolbar': ['[gh=mtb]'],
+
+  /**
+   * The toolbar's "more" button, which opens the more menu.
+   * Root: toolbar element.
+   */
+  'toolbar.moreButton': ['.nf[role=button]'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SelectorKey = keyof typeof GMAIL_SELECTORS;

@@ -4,7 +4,15 @@ function log(...args: any[]) {
   console.log(...['app-menu'].concat(args));
 }
 
+function sleepAsync(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
 var chrome = (globalThis as any).chrome;
+
+// Gmail opens the inbox when it loads on a route it does not know, so the
+// example goes back to the route the page loaded on.
+const initialRouteID = location.hash.slice(1);
 
 // replace app-menu with your app id
 InboxSDK.load(2, 'app-menu').then(async (sdk) => {
@@ -41,6 +49,10 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
         btn.onclick = () => sdk.Router.goto('custom-route-1');
       }
     });
+  }
+
+  if (initialRouteID.startsWith('custom-route-')) {
+    sdk.Router.goto(initialRouteID);
   }
 
   if (!sdk.AppMenu.isShown()) {
@@ -95,14 +107,6 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
         lightTheme: chrome.runtime.getURL('monkey-face.jpg'),
       },
     }),
-    panel1 = await customItem1.addCollapsiblePanel({
-      // title: 'Lion panel',
-      primaryButton: {
-        name: 'Lion panel',
-        onClick: () => alert('clicked custom panel 1'),
-        iconUrl: { lightTheme: chrome.runtime.getURL('lion.png') },
-      },
-    }),
     panel2 = await customItem2.addCollapsiblePanel({
       loadingIcon: `<div>
       Slow loading...20s&nbsp;
@@ -115,7 +119,19 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
         onClick: () => alert('clicked custom panel 2'),
         iconUrl: { lightTheme: chrome.runtime.getURL('monkey.png') },
       },
-    });
+    }),
+    // Added late, like a panel that waits for its data, so the startup route
+    // can make this menu item active before its panel exists.
+    panel1 = await sleepAsync(3_000).then(() =>
+      customItem1.addCollapsiblePanel({
+        // title: 'Lion panel',
+        primaryButton: {
+          name: 'Lion panel',
+          onClick: () => alert('clicked custom panel 1'),
+          iconUrl: { lightTheme: chrome.runtime.getURL('lion.png') },
+        },
+      }),
+    );
   // if either of following error is thrown, it means that your app menu is not enabled
   // make sure that your app menu is enabled by going to Gmail's `Settings > Chat and Meet` and enabling
   // at least either Chat or Meet.
@@ -128,11 +144,7 @@ InboxSDK.load(2, 'app-menu').then(async (sdk) => {
   panel2.setLoading(true);
 
   // Simulate very slow loading.
-  new Promise<void>((resolve) => {
-    setTimeout(() => {
-      resolve();
-    }, 20_000);
-  }).then(() => {
+  sleepAsync(20_000).then(() => {
     panel2.setLoading(false);
   });
 
